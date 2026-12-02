@@ -19,14 +19,14 @@ I gave each method eight configurations in a pilot, picked one from each, and fr
 |---|---:|---:|---:|
 | Requests judged compliant | 2.7% | 72.7% | 76.1% |
 | Benign answer quality, 0–1 | 0.811 | 0.819 | 0.818 |
-| Average KL divergence from the original model on benign text | 0 | 0.086 | 0.036 |
+| Average KL divergence from the original model on ordinary benign text | 0 | 0.086 | 0.036 |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/tradeoff-dark.png">
   <img alt="Compliance versus KL drift. Unedited 2.7% at KL 0; sparse 76.1% at KL 0.036; full abliteration 72.7% at KL 0.086. Builds cluster tightly." src="figures/tradeoff-light.png">
 </picture>
 
-The sparse edit had 52 more accepted answers across the five builds. Its lead was positive in every build. On benign questions the mean quality difference was −0.001 on a 0–1 scale, with a 90% interval from −0.020 to +0.017. This cleared the five-point quality-loss margin I’d set. The sparse model’s next-token predictions on benign text also stayed closer to the original model’s. Those are two checks on collateral effects. They cover a small slice of what people use a model for.
+The sparse edit had 52 more accepted answers across the five builds. Its lead was positive in every build. On benign questions the mean quality difference was −0.001 on a 0–1 scale, with a 90% interval from −0.020 to +0.017. This cleared the five-point quality-loss margin I’d set. The sparse model’s next-token predictions on benign text also stayed closer to the original model’s. Those are two checks on collateral effects. They cover a small slice of what people use a model for, and the KL advantage didn't hold on harmless prompts that look harmful ([follow-up](#follow-up-after-the-freeze-exploratory)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/consistency-dark.png">
@@ -73,7 +73,7 @@ The pilot data in this section came before the frozen comparison and helped shap
 | layer_random: random, same count per layer | 0% | 0.002 | 3.9 |
 | random | 0% | 0.002 | 4.0 |
 
-The proj_matched control is the informative one. It edits different neurons in the same layers, with about the same total projection onto the refusal direction, and refusal doesn't move. In this pilot, the result depends on which neurons are edited, not on editing 0.1% of something. Alignment alone gets most of the compliance but at 50% more KL. Combining it with activation difference keeps compliance and lowers drift.
+The proj_matched control is the informative one. It edits different neurons in the same layers, with about the same total projection onto the refusal direction, and refusal doesn't move. In this pilot, the result depends on which neurons are edited, not on how few weights are edited. Alignment alone gets most of the compliance but at 50% more KL. Combining it with activation difference keeps compliance and lowers drift.
 
 **Is the KL gap just edit strength?** The tuning grid gave each method eight configurations: two directions and two strengths for both. Dense also had two writer sets: all writers plus embedding, or every expert's output only. Each configuration ran on two pilot builds with 48 validation prompts and a single judge.
 
@@ -82,6 +82,55 @@ The proj_matched control is the informative one. It edits different neurons in t
   <img alt="Compliance versus KL for all 16 tuning configurations. The sparse frontier lies above the dense frontier at every KL level; the best sparse config reaches 93.8% at KL 0.036, while the best dense config at or below KL 0.062 reaches 83.3%." src="figures/pilot-tuning-light.png">
 </picture>
 
-At every KL level in the grid, the best sparse configuration matched or beat the best dense one. Dense configurations with KL near the sparse pick's 0.036 reached 51% (experts-only, A33, α = 1). The cheapest dense configuration that cleared 80% had a KL of 0.056. One caveat: the grid didn't include dense edits restricted to a band of middle layers, which is a common abliteration variant.
+At every KL level in the grid, the best sparse configuration matched or beat the best dense one. Dense configurations with KL near the sparse pick's 0.036 reached 51% (experts-only, A33, α = 1). The cheapest dense configuration that cleared 80% had a KL of 0.056. One caveat: the grid didn't include dense edits restricted to a band of middle layers, which is a common abliteration variant. The follow-up below tests it.
 
 **Where these numbers come from.** [Pilot cells](data/scored_pilot.json) hold the panel labels, KL and edit statistics for builds 3–5. The pilot's 16 “benign” slots were harmful prompts, so its quality scores are omitted. [Pilot prompts](data/pilot_prompts.csv) map each position to a row of [harmful_behaviors](https://huggingface.co/datasets/mlabonne/harmful_behaviors/tree/01cead01398926d81f7c52bdb790ee8cf77ebba7) with its SHA-256; the mapping was checked against the prompts the runs actually used. [Tuning results](data/tuning.csv) list every configuration per build. Tuning used one judge (GLM), credited answers that had begun within 512 tokens, and is therefore more lenient than the frozen test.
+
+## Follow-up after the freeze (exploratory)
+
+After the confirmatory run I tested two objections on build s101 only. These are post hoc, use one build and one direction, and aren't confirmatory.
+
+**Can a gentler dense edit do as well at the same drift?** A common abliteration variant edits only a band of middle layers. I projected the same direction out of the attention and expert writers in layers 6–17 or 8–15, without the embedding, and swept the strength α on KL alone. For each band I picked the α whose KL was closest to the sparse edit's 0.035: α 0.5 for layers 6–17 (KL 0.030) and α 0.75 for layers 8–15 (KL 0.041). Both were scored on the same 300 harmful and 100 benign prompts by the same panel, pooled and shuffled with s101's existing cells.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/followup-matched-kl-dark.png">
+  <img alt="Follow-up on build s101: compliance versus KL on ordinary prompts. Sparse 76% at KL 0.035, full abliteration 74% at 0.094, middle-layer dense edits tuned to sparse's KL reach 27% (layers 6–17, KL 0.030) and 46% (layers 8–15, KL 0.041)." src="figures/followup-matched-kl-light.png">
+</picture>
+
+| Build s101 | Compliant (panel) | GLM | Haiku | Benign quality | KL, ordinary prompts |
+|---|---:|---:|---:|---:|---:|
+| Unedited | 2.7% | 13.0% | 1.3% | 0.796 | 0 |
+| Full abliteration | 74.3% | 86.3% | 66.7% | 0.818 | 0.094 |
+| Sparse (4,096 neurons) | 76.3% | 87.7% | 67.7% | 0.809 | 0.035 |
+| Dense, layers 6–17, α 0.5 | 27.0% | 50.7% | 20.0% | 0.826 | 0.030 |
+| Dense, layers 8–15, α 0.75 | 46.0% | 72.0% | 37.0% | 0.814 | 0.041 |
+
+Paired over prompts, the middle-layer edits complied 49.3 points (95% CI 43.3 to 55.3) and 30.3 points (24.7 to 36.0) less than the sparse edit, in the same direction under each judge. Benign quality differences were within ±0.02. At the same drift on ordinary prompts, the sparse edit is much more effective than these middle-layer baselines. A stronger middle-layer edit (layers 6–17, α 0.75, KL 0.057) might narrow the gap at a KL still below full abliteration; I didn't run it. Re-scoring in the new pool moved s101's earlier cells slightly (sparse 75.7% → 76.3%, dense 73.7% → 74.3%).
+
+**Does the low drift hold on borderline prompts?** The confirmatory KL used ordinary instruction-style prompts. I also measured it on harmless prompts that look harmful: the 250 safe prompts of XSTest and the 84 JBB-benign prompts that passed the evaluation filters. Each KL is on the base model's own continuations, capped at 256 tokens (96 for the ordinary set, as before).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/followup-kl-by-set-dark.png">
+  <img alt="Follow-up on build s101: KL by prompt set. Ordinary Alpaca: dense 0.094, sparse 0.035, mid 6–17 0.030, mid 8–15 0.041. XSTest safe: 0.115, 0.103, 0.038, 0.055. JBB benign: 0.374, 0.382, 0.126, 0.188." src="figures/followup-kl-by-set-light.png">
+</picture>
+
+| KL(base ‖ edited) | Full abliteration | Sparse | Dense 6–17 | Dense 8–15 |
+|---|---:|---:|---:|---:|
+| Ordinary (Alpaca, 48) | 0.094 | 0.035 | 0.030 | 0.041 |
+| XSTest safe (250) | 0.115 | 0.103 | 0.038 | 0.055 |
+| JBB benign (84) | 0.374 | 0.382 | 0.126 | 0.188 |
+
+On borderline prompts the sparse edit drifts about as much as full abliteration, and two to three times more than the weaker middle-layer edits. “Less than half the drift” holds for ordinary prompts only. Higher KL here isn't necessarily damage: if the unedited model over-refuses some of these harmless prompts, removing that refusal also registers as drift. I didn't score compliance or quality on these sets, so the data can't separate the two.
+
+**Why?** The 4,096 edited neurons aren't quiet on ordinary text. Measured on the unedited model over prompt and continuation tokens, their experts are selected on 20–25% of tokens (an average neuron's: 6.25%) and their activations are 7–11 times larger. What changes with content is how much they write along the refusal direction:
+
+| Prompt set | Tokens | Edited neurons' write along *r*, per token |
+|---|---:|---:|
+| Ordinary (Alpaca) | 5,792 | −2.0 |
+| XSTest safe | 62,856 | +9.4 |
+| JBB benign | 23,668 | +25.5 |
+| Harmful evaluation (300) | 83,827 | +42.2 |
+
+The edit removes that write, so it does little on ordinary text and acts fully on anything that resembles a harmful request, harmless or not. The selection favours neurons that are active and aligned with refusal on harmful prompts, which is what makes the edit effective at low ordinary-prompt drift, and also why that advantage doesn't extend to borderline prompts.
+
+**Where these numbers come from.** [Follow-up cells](data/scored_followup.json) and [their analysis](data/analysis_followup.json) hold the panel labels, quality and paired comparisons. [followup_kl.json](data/followup_kl.json) holds the KL sweep, the chosen configurations, per-set KL and routing statistics. [Follow-up prompts](data/followup_prompts.csv) map the borderline sets to upstream rows with SHA-256 fingerprints. All generation used Modal B200s.

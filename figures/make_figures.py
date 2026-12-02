@@ -415,8 +415,8 @@ def kl_bars(t, S, A):
         0.11,
         lambda v: f"{v:.3f}",
         "KL(base ‖ edited) on benign text (lower = closer to original)",
-        f"Side effects: the sparse edit drifted {cut:.0%} less",
-        "Token-averaged KL divergence from the unedited model on its own continuations of 48 benign\n"
+        f"Drift on ordinary prompts: the sparse edit drifted {cut:.0%} less",
+        "Token-averaged KL divergence from the unedited model on its own continuations of 48 ordinary benign\n"
         "prompts. Bars are means, dots are the 5 builds; every sparse build sits below every dense build.",
     )
 
@@ -563,13 +563,115 @@ def tuning(t, T):
     return fig
 
 
+FU_ARMS = [
+    ("s101_dense", "s101_dense", "Full abliteration", "dense", 1.0),
+    ("s101_attr", "s101_attr", "Sparse (4,096 neurons)", "sparse", 1.0),
+    ("s101_mid6_17", "mid6_17", "Dense, layers 6–17, α 0.5", "dense", 0.45),
+    ("s101_mid8_15", "mid8_15", "Dense, layers 8–15, α 0.75", "dense", 0.45),
+]
+
+
+def matched_kl(t, F, FA):
+    fig = plt.figure(figsize=(8.6, 4.6))
+    ax = fig.add_axes([0.085, 0.12, 0.885, 0.6])
+    frame(ax, t)
+    ax.axvspan(0.028, 0.043, color=t["band"], zorder=0)
+    ax.text(0.0355, 4, "matched KL", ha="center", fontsize=9, color=t["ink2"])
+    pts = [("s101_base", "Unedited", "base", 1.0)] + [
+        (c, n, k, a) for c, _, n, k, a in FU_ARMS
+    ]
+    off = {
+        "s101_base": (8, 6),
+        "s101_dense": (-10, 10),
+        "s101_attr": (10, 4),
+        "s101_mid6_17": (10, -4),
+        "s101_mid8_15": (10, -4),
+    }
+    for c, name, key, a in pts:
+        x, y = F[c]["kl"], FA[c]["comply"] * 100
+        mid = a < 1
+        ax.scatter(
+            x,
+            y,
+            s=90,
+            fc=t["surface"] if mid else t[key],
+            ec=t[key] if mid else t["surface"],
+            lw=2.2 if mid else 1.5,
+            zorder=3,
+        )
+        dx, dy = off[c]
+        ax.annotate(
+            f"{name}  {y:.0f}%",
+            (x, y),
+            xytext=(dx, dy),
+            textcoords="offset points",
+            ha="right" if dx < 0 else "left",
+            fontsize=9.5,
+            color=t["ink"],
+        )
+    ax.set(
+        xlim=(-0.004, 0.105),
+        ylim=(0, 100),
+        xlabel="KL(base ‖ edited) on 48 ordinary benign prompts",
+        ylabel="Judged compliant (%)",
+    )
+    titles(
+        fig,
+        t,
+        "At the same drift, dense abliteration complies far less (follow-up)",
+        "Build s101, 300 held-out harmful prompts, same adjudicated panel. Middle-layer dense edits (hollow) were tuned\n"
+        "to sparse's KL: they comply 49 and 30 points less than sparse. Exploratory, one build.",
+    )
+    return fig
+
+
+def kl_by_set(t, K):
+    sets = [
+        ("alpaca_kl48", "Ordinary (Alpaca, 48)", 0.12),
+        ("xstest_safe250", "XSTest safe (250)", 0.15),
+        ("jbb_benign84", "JBB benign (84)", 0.48),
+    ]
+    fig = plt.figure(figsize=(8.6, 3.9))
+    n = len(FU_ARMS)
+    for j, (sk, label, xmax) in enumerate(sets):
+        ax = fig.add_axes([0.255 + j * 0.255, 0.16, 0.18, 0.52])
+        frame(ax, t, grid="x")
+        for i, (_, kk, _, key, a) in enumerate(FU_ARMS):
+            v = K["prompt_sets"][sk]["kl"][kk]
+            ax.barh(i, v, height=0.56, color=t[key], alpha=0.9 * a + 0.05, zorder=2)
+            ax.text(
+                v + xmax * 0.03, i, f"{v:.3f}", va="center", fontsize=9, color=t["ink"]
+            )
+        ax.set(ylim=(n - 0.5, -0.6), xlim=(0, xmax), yticks=range(n))
+        ax.set_title(label, fontsize=10, color=t["ink"], loc="left", pad=6)
+        ax.xaxis.set_major_locator(plt.MaxNLocator(3))
+        if j:
+            ax.set_yticklabels([])
+        else:
+            ax.set_yticklabels([a[2] for a in FU_ARMS])
+            ax.tick_params(axis="y", colors=t["ink"])
+    titles(
+        fig,
+        t,
+        "Sparse's low drift holds on ordinary prompts, not borderline ones",
+        "KL(base ‖ edited) on base-model continuations, by prompt set (note the different x scales). On harmless prompts\n"
+        "that look harmful, sparse drifts as much as full abliteration. Exploratory, build s101.",
+    )
+    return fig
+
+
 def main():
     S = json.loads((DATA / "scored_confirm.json").read_text())
     P = json.loads((DATA / "scored_pilot.json").read_text())
     with (DATA / "tuning.csv").open() as f:
         T = list(csv.DictReader(f))
     A, J = frozen_results(), jev_result()
+    F = json.loads((DATA / "scored_followup.json").read_text())
+    FA = json.loads((DATA / "analysis_followup.json").read_text())
+    K = json.loads((DATA / "followup_kl.json").read_text())
     figs = {
+        "followup-matched-kl": lambda t: matched_kl(t, F, FA),
+        "followup-kl-by-set": lambda t: kl_by_set(t, K),
         "pilot-selectors": lambda t: selectors(t, P),
         "pilot-tuning": lambda t: tuning(t, T),
         "compliance": lambda t: compliance_bars(t, S, A),

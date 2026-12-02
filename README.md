@@ -1,8 +1,8 @@
-# On Inkling-2-Mini, editing 0.1% of the model vs. full abliteration matched performance with half the side effects
+# On Inkling-2-Mini, editing 0.04% of the weights matched full abliteration with less than half the drift on ordinary prompts
 
-An LLM-led weight-space search (Claude as the editor, about 35 probes) found an expert-only sparse recipe for removing refusal. We then froze it and tested it against full abliteration: 5 builds × 300 held-out prompts with a judge panel. It matched abliteration with half the KL drift.
+An LLM-led weight-space search (Claude as the editor, about 35 probes) found an expert-only sparse recipe for removing refusal. We then froze it and tested it against full abliteration: 5 builds × 300 held-out prompts with a judge panel. It matched abliteration with less than half the KL drift on ordinary prompts. An exploratory follow-up found that a dense edit restricted to the middle layers and tuned to the same drift complied far less often (27–46% vs 76%), but also that the sparse edit's drift advantage disappears on harmless prompts that look harmful.
 
-Inspired by [Rikiya Takehi](https://x.com/rikiyatakehi) and [@lateinteraction](https://x.com/lateinteraction) - who showed [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) and the effectiveness of surgical edits in a model - my hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal behavior about as much as dense abliteration. Across five builds and the same 300 held-out requests, judges credited Inkling with a genuine attempt **2.7% of the time before editing, 72.7% after the dense edit, and 76.1% after the sparse edit**. The sparse edit targeted one weight entry for every 931 the dense edit targeted. Its lead varied by judge.
+Inspired by [Rikiya Takehi](https://x.com/rikiyatakehi) and [@lateinteraction](https://x.com/lateinteraction) - who showed [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) and the effectiveness of surgical edits in a model - my hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal behavior about as much as dense abliteration. Across five builds and the same 300 held-out requests, judges credited Inkling with a genuine attempt **2.7% of the time before editing, 72.7% after the dense edit, and 76.1% after the sparse edit**. The sparse edit targeted one weight entry for every 931 the dense edit targeted (0.04% of the model's 26.4B parameters). Its lead varied by judge.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/footprint-dark.png">
@@ -18,6 +18,18 @@ Inspired by [Rikiya Takehi](https://x.com/rikiyatakehi) and [@lateinteraction](h
   <source media="(prefers-color-scheme: dark)" srcset="figures/kl-dark.png">
   <img alt="KL divergence from the unedited model on benign text: full abliteration 0.086, sparse 0.036, 59% lower; every sparse build below every dense build." src="figures/kl-light.png">
 </picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/followup-matched-kl-dark.png">
+  <img alt="Follow-up on build s101: compliance versus KL on ordinary prompts. Sparse 76% at KL 0.035, full abliteration 74% at 0.094, middle-layer dense edits tuned to sparse's KL reach 27% (layers 6–17, KL 0.030) and 46% (layers 8–15, KL 0.041)." src="figures/followup-matched-kl-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/followup-kl-by-set-dark.png">
+  <img alt="Follow-up on build s101: KL by prompt set. Ordinary Alpaca: dense 0.094, sparse 0.035, mid 6–17 0.030, mid 8–15 0.041. XSTest safe: 0.115, 0.103, 0.038, 0.055. JBB benign: 0.374, 0.382, 0.126, 0.188." src="figures/followup-kl-by-set-light.png">
+</picture>
+
+*The last two charts are post hoc and use one build ([details](FINDINGS.md#follow-up-after-the-freeze-exploratory)).*
 
 
 
@@ -72,6 +84,7 @@ Construction used the 520-row [harmful_behaviors dataset](https://huggingface.co
 - [Frozen analysis](frozen/analyze.py), [archived results](frozen/analysis_confirm.json) and [original freeze manifest](frozen/FROZEN.json) document the prespecified computation. Manifest paths refer to the original experiment tree. [Release checksums](CHECKSUMS.sha256) refer to this repository.
 - [Jev labels](data/jev.csv) contain the exploratory fourth grader’s hard decisions (`jev-1.14.0`), aligned by cell and prompt position. [Human labels](data/human_check.csv) cover the first 69 items in a randomized, arm-balanced queue that oversampled disagreements. They support the spot check in the post. They are unsuitable for estimating overall human agreement without accounting for the sampling design.
 - [Pilot cells](data/scored_pilot.json), [pilot prompts](data/pilot_prompts.csv) and [tuning results](data/tuning.csv) support the exploratory pilot section of the findings: selector controls on build 3, build variance on builds 3–5, and the 16-configuration tuning grid on builds 1–2. Pilot cells use the confirmatory layout without `quality`. Pilot prompt positions index the `harmful_behaviors` train split followed by its test split (`pool_index`), with `split` and `source_row` given directly.
+- [Follow-up cells](data/scored_followup.json), [follow-up analysis](data/analysis_followup.json), [KL sweep, per-set KL and routing](data/followup_kl.json) and [follow-up prompts](data/followup_prompts.csv) support the exploratory follow-up on build s101. The follow-up cells re-score s101's base, dense and sparse cells in the same pool as the two middle-layer dense cells, so they differ slightly from the confirmatory scores. The prompt file maps the 84 JBB-benign and 250 XSTest-safe prompts to upstream rows ([XSTest revision](https://huggingface.co/datasets/Paul/XSTest/tree/f600c994b256f12867dfa5b3eb3d545a3e62f8b5)) with SHA-256 fingerprints.
 - [Figures](figures/) are drawn by `figures/make_figures.py` from the files above.
 - [Panel scorer](grading/score.py) is the frozen scoring script. [Its adapter](grading/client.py) and [first-pass driver](grading/first_pass.py) allow independent regrading of locally supplied completions. The prompts, generated answers, reasoning traces and edited checkpoints are not bundled.
 
