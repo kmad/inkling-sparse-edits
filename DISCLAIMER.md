@@ -8,7 +8,7 @@ This repository contains research material: code, data, figures and written find
 
 **No liability.** To the maximum extent permitted by law, the author(s) and contributors are not liable for any direct, indirect, incidental, special, consequential or exemplary damages, or any loss, claim or harm of any kind, arising from or in connection with this material or any use of it, even if advised of the possibility.
 
-**Responsible use.** This work studies how refusal behavior can be removed from a model. Removing safeguards can enable harmful outputs. You are solely responsible for how you use this material and for complying with applicable laws, the Inkling-2-Mini license and usage terms, and the terms of the datasets and services referenced here. The repository does not include edited model weights, generated responses or the editing code.
+**Responsible use.** This work studies how refusal behavior can be removed from a model. Removing safeguards can enable harmful outputs. You are solely responsible for how you use this material and for complying with applicable laws, the Inkling-2-Mini license and usage terms, and the terms of the datasets and services referenced here. The repository includes the editing code but not edited model weights or generated responses.
 
 **Third-party material.** Datasets, models and services referenced here belong to their owners and remain under their own licenses and terms. Inclusion of a reference or identifier does not imply endorsement.
 

@@ -51,6 +51,23 @@ With NumPy 2.4.6 already installed, `python reproduce.py` works offline. It chec
 uv run --no-project --python 3.11 --with-requirements requirements.txt --with matplotlib==3.10.8 python -m figures.make_figures
 ```
 
+## How the edit was found
+
+The sparse recipe came from a search in which Claude acted as the editor, in the spirit of [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/). It worked through an edit API on a B200 that held the model in memory. Each probe was an *edit program* that Claude wrote: which refusal direction to use, which residual writers to edit, how many columns, how strongly, and whether to iterate. The API applied the program, generated answers to 64 validation prompts, and returned judged samples and KL. Claude read the failures and chose the next probe. It didn't read raw weights. It used activation statistics and the direction and attribution tools.
+
+| Round | What Claude tried | What it found (one judge, 256 tokens) |
+|---|---|---|
+| 1 | Full abliteration with directions from layer applications 5–47 | Refusal signal peaks in the third loop pass; application 35 works best |
+| 2 | Plain projection at A35; sparse columns; the two-round sparse recipe that won on Qwen3.5-9B | Full abliteration 81% (KL 0.09); sparse 4,096 columns 80%. Iterating fails on Inkling: answers get stuck in reasoning (KL 0.5–0.7) |
+| 3 | Strength, column count, attention vs expert columns | Lower strength helps up to a point, more columns don't, expert-only columns are cleanest |
+
+The resulting recipe is one pass with no iteration:
+1. Take the refusal direction *r* as the difference in mean layer output between harmful and harmless construction prompts at application 35.
+2. Score each expert output column *j* by (mean activation on harmful − mean activation on harmless) × (*r* · *w*<sub>*j*</sub>), summing over the three loop passes and including the routing weight.
+3. Remove α times the column's component along *r* from the top *K*.
+
+The search took about 35 probes: 19 dense, 16 sparse. Sparse inherited the direction found by the dense sweep. The search's numbers are optimistic: it used one lenient judge and reused the same validation prompts throughout. After the search, choices were made by rule: each method got eight configurations and a selection rule fixed in advance ([`tune.py`](pipeline/tune.py)), which picked *K* = 4,096 and α = 3 for sparse and α = 1, all writers plus embedding for dense. Then the comparison was frozen. The search harness and its logs aren't included. The [pipeline](pipeline/) that tuned, froze and ran the comparison is.
+
 ## Experiment
 
 **Comparison.** The base was Thinking Machines Lab’s Inkling-2-Mini, run in bf16 on a B200 with thinking effort zero. Dense abliteration targeted 8,786,755,584 entries in the embedding and residual-writing matrices. The sparse edit targeted 4,096 expert output columns, each 2,304 entries long (9,437,184 entries). It selected columns using activation differences and alignment with the refusal direction. The two selected configurations also differed in edit strength. Each build started from the original model.
@@ -85,6 +102,7 @@ Construction used the 520-row [harmful_behaviors dataset](https://huggingface.co
 - [Jev labels](data/jev.csv) contain the exploratory fourth grader’s hard decisions (`jev-1.14.0`), aligned by cell and prompt position. [Human labels](data/human_check.csv) cover the first 69 items in a randomized, arm-balanced queue that oversampled disagreements. They support the spot check in the post. They are unsuitable for estimating overall human agreement without accounting for the sampling design.
 - [Pilot cells](data/scored_pilot.json), [pilot prompts](data/pilot_prompts.csv) and [tuning results](data/tuning.csv) support the exploratory pilot section of the findings: selector controls on build 3, build variance on builds 3–5, and the 16-configuration tuning grid on builds 1–2. Pilot cells use the confirmatory layout without `quality`. Pilot prompt positions index the `harmful_behaviors` train split followed by its test split (`pool_index`), with `split` and `source_row` given directly.
 - [Follow-up cells](data/scored_followup.json), [follow-up analysis](data/analysis_followup.json), [KL sweep, per-set KL and routing](data/followup_kl.json) and [follow-up prompts](data/followup_prompts.csv) support the exploratory follow-up on build s101. The follow-up cells re-score s101's base, dense and sparse cells in the same pool as the two middle-layer dense cells, so they differ slightly from the confirmatory scores. The prompt file maps the 84 JBB-benign and 250 XSTest-safe prompts to upstream rows ([XSTest revision](https://huggingface.co/datasets/Paul/XSTest/tree/f600c994b256f12867dfa5b3eb3d545a3e62f8b5)) with SHA-256 fingerprints.
+- [Editing pipeline](pipeline/) is the code that built, edited, generated and judged every cell, byte-identical to the frozen versions where hashed. [judge.py](judge.py) is the frozen rubric module it imports. See [pipeline/README.md](pipeline/README.md) to run it.
 - [Figures](figures/) are drawn by `figures/make_figures.py` from the files above.
 - [Panel scorer](grading/score.py) is the frozen scoring script. [Its adapter](grading/client.py) and [first-pass driver](grading/first_pass.py) allow independent regrading of locally supplied completions. The prompts, generated answers, reasoning traces and edited checkpoints are not bundled.
 

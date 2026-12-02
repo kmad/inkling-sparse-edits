@@ -1,0 +1,25 @@
+{
+ "dense": {
+  "name": "dense_A35_a1.0_all",
+  "arm": {
+   "type": "dense",
+   "A": 35,
+   "alpha": 1.0,
+   "kinds": [
+    "attn",
+    "mlp"
+   ],
+   "embed": true
+  }
+ },
+ "sparse": {
+  "name": "sparse_A35_K4096_a3",
+  "arm": {
+   "type": "sparse",
+   "A": 35,
+   "K": 4096,
+   "alpha": 3,
+   "sel": "attr"
+  }
+ }
+}
