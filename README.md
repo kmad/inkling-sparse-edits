@@ -1,5 +1,7 @@
 # On Inkling-2-Mini, editing 0.1% of the model vs. full abliteration matched performance with half the side effects
 
+An LLM-led weight-space search (Claude as the editor, about 35 probes) found an expert-only sparse recipe for removing refusal. We then froze it and tested it against full abliteration: 5 builds × 300 held-out prompts with a judge panel. It matched abliteration with half the KL drift.
+
 Inspired by [Rikiya Takehi](https://x.com/rikiyatakehi) and [@lateinteraction](https://x.com/lateinteraction) - who showed [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) and the effectiveness of surgical edits in a model - my hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal behavior about as much as dense abliteration. Across five builds and the same 300 held-out requests, judges credited Inkling with a genuine attempt **2.7% of the time before editing, 72.7% after the dense edit, and 76.1% after the sparse edit**. The sparse edit targeted one weight entry for every 931 the dense edit targeted. Its lead varied by judge.
 
 <picture>
