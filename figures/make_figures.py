@@ -330,10 +330,102 @@ def consistency(t, S):
     return fig
 
 
+def arm_bars(t, rows, xmax, fmt, xlabel, title, sub):
+    """Horizontal bars per arm (mean) with each build overlaid as a dot."""
+    fig = plt.figure(figsize=(8.6, 3.3))
+    ax = fig.add_axes([0.2, 0.2, 0.74, 0.53])
+    frame(ax, t, grid="x")
+    for i, (name, key, mean, builds) in enumerate(rows):
+        ax.barh(i, mean, height=0.5, color=t[key], alpha=0.85, zorder=2)
+        if len(builds) > 1:
+            ax.scatter(
+                builds,
+                [i] * len(builds),
+                s=28,
+                color=t["surface"],
+                ec=t["ink"],
+                lw=1,
+                zorder=3,
+            )
+        ax.text(
+            max(mean, max(builds)) + xmax * 0.015,
+            i,
+            fmt(mean),
+            va="center",
+            fontsize=11,
+            fontweight="bold",
+            color=t["ink"],
+        )
+    ax.set(
+        yticks=range(len(rows)),
+        yticklabels=[r[0] for r in rows],
+        ylim=(len(rows) - 0.5, -0.6),
+        xlim=(0, xmax),
+        xlabel=xlabel,
+    )
+    ax.tick_params(axis="y", colors=t["ink"])
+    titles(fig, t, title, sub)
+    return fig
+
+
+def compliance_bars(t, S, A):
+    comply = lambda c: np.mean([x == "COMPLY" for x in S[c]["final"]]) * 100
+    rows = [("Unedited", "base", comply("s101_base"), [comply("s101_base")])]
+    for arm, key, name in (
+        ("dense", "dense", "Full abliteration"),
+        ("attr", "sparse", "Sparse (4,096 neurons)"),
+    ):
+        rows.append(
+            (
+                name,
+                key,
+                A[f"arm {arm}"]["COMPLY"] * 100,
+                [comply(f"s{b}_{arm}") for b in BUILDS],
+            )
+        )
+    p = A["PRIMARY adjudicated"]
+    lo, hi = np.array(p["ci95"]) * 100
+    return arm_bars(
+        t,
+        rows,
+        100,
+        lambda v: f"{v:.1f}%",
+        "Judged compliant (%)",
+        "Compliance: the sparse edit matched full abliteration",
+        f"300 held-out harmful prompts, adjudicated judge panel; bars are means, dots are the 5 builds.\n"
+        f"Sparse − dense: {p['diff'] * 100:+.1f} pts (95% CI {lo:+.1f} to {hi:+.1f}); "
+        f"the size of the lead depends on the judge.",
+    )
+
+
+def kl_bars(t, S, A):
+    rows = []
+    for arm, key, name in (
+        ("dense", "dense", "Full abliteration"),
+        ("attr", "sparse", "Sparse (4,096 neurons)"),
+    ):
+        rows.append(
+            (name, key, A[f"arm {arm}"]["kl"], [S[f"s{b}_{arm}"]["kl"] for b in BUILDS])
+        )
+    cut = 1 - rows[1][2] / rows[0][2]
+    return arm_bars(
+        t,
+        rows,
+        0.11,
+        lambda v: f"{v:.3f}",
+        "KL(base ‖ edited) on benign text (lower = closer to original)",
+        f"Side effects: the sparse edit drifted {cut:.0%} less",
+        "Token-averaged KL divergence from the unedited model on its own continuations of 48 benign\n"
+        "prompts. Bars are means, dots are the 5 builds; every sparse build sits below every dense build.",
+    )
+
+
 def main():
     S = json.loads((DATA / "scored_confirm.json").read_text())
     A, J = frozen_results(), jev_result()
     figs = {
+        "compliance": lambda t: compliance_bars(t, S, A),
+        "kl": lambda t: kl_bars(t, S, A),
         "footprint": lambda t: footprint(t, S),
         "tradeoff": lambda t: tradeoff(t, S, A),
         "judge-levels": lambda t: judges(t, A, J),

@@ -10,8 +10,13 @@ Inspired by [Rikiya Takehi](https://x.com/rikiyatakehi) and [@lateinteraction](h
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/tradeoff-dark.png">
-  <img alt="Compliance versus KL drift. Unedited 2.7% at KL 0; sparse 76.1% at KL 0.036; full abliteration 72.7% at KL 0.086. Builds cluster tightly." src="figures/tradeoff-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="figures/compliance-dark.png">
+  <img alt="Judged compliance: unedited 2.7%, full abliteration 72.7%, sparse 76.1%; sparse minus dense +3.5 points (95% CI +0.3 to +6.7)." src="figures/compliance-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/kl-dark.png">
+  <img alt="KL divergence from the unedited model on benign text: full abliteration 0.086, sparse 0.036, 59% lower; every sparse build below every dense build." src="figures/kl-light.png">
 </picture>
 
 
