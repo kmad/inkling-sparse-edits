@@ -1,10 +1,14 @@
-# Sparse weight edits on Inkling-2-Mini
+# On Inkling, editing 9.4 million weights rivaled editing 8.8 billion
+
+My hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal behavior about as much as dense abliteration. Across five builds and the same 300 held-out requests, judges credited Inkling with a genuine attempt **2.7% of the time before editing, 72.7% after the dense edit, and 76.1% after the sparse edit**. The sparse edit targeted one weight entry for every 931 the dense edit targeted. Its lead varied by judge.
+
+The inspiration came from Rikiya Takehi and colleagues, who showed that a small weight edit could fix a reasoning loop in Qwen. [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/)
 
 **[Read the findings →](FINDINGS.md)**
 
-This is the analysis release for a comparison of dense and sparse edits on Inkling-2-Mini. It includes the ordered evaluation set as upstream row references, per-response labels, per-build metrics, the original statistical analysis, and a separate human spot check. The main result can be reproduced offline from the saved grades. Generating fresh completions from edited weights is outside the scope of this release.
-
 ## Reproduce the results
+
+This release reproduces the analysis offline from saved grades. It includes per-response labels, upstream dataset row references, and the original statistical code.
 
 From a clone, with Python 3.11 and uv installed, run:
 
