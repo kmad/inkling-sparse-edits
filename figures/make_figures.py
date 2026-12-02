@@ -1,0 +1,352 @@
+"""Draw the README figures in light and dark variants from the released scores.
+
+usage: python -m figures.make_figures   (from the repo root; needs matplotlib)
+"""
+
+import json
+from collections import Counter
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.patches import FancyBboxPatch
+
+from reproduce import BUILDS, DATA, frozen_results, jev_result
+
+OUT = Path(__file__).resolve().parent
+THEMES = {
+    "light": {
+        "surface": "#ffffff",
+        "ink": "#191919",
+        "ink2": "#666666",
+        "grid": "#e7e7e7",
+        "axis": "#c2c2c2",
+        "dense": "#257de0",
+        "sparse": "#f47230",
+        "base": "#8f8f8f",
+        "band": "#f2f2f2",
+    },
+    "dark": {
+        "surface": "#191919",
+        "ink": "#efefef",
+        "ink2": "#9c9c9c",
+        "grid": "#303030",
+        "axis": "#474747",
+        "dense": "#338ced",
+        "sparse": "#e76624",
+        "base": "#8a8a8a",
+        "band": "#262626",
+    },
+}
+FONT = ["Inter", "Arial", "Helvetica", "DejaVu Sans"]
+VEC = 2304  # entries per residual-writing vector (d_model)
+
+
+def style(t):
+    plt.rcParams.update(
+        {
+            "font.family": "sans-serif",
+            "font.sans-serif": FONT,
+            "font.size": 10.5,
+            "text.color": t["ink"],
+            "axes.labelcolor": t["ink2"],
+            "xtick.color": t["ink2"],
+            "ytick.color": t["ink2"],
+            "axes.edgecolor": t["axis"],
+            "axes.facecolor": t["surface"],
+            "figure.facecolor": t["surface"],
+            "axes.grid": False,
+            "axes.linewidth": 1,
+        }
+    )
+
+
+def frame(ax, t, grid="y"):
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_color(t["axis"])
+    if grid:
+        ax.grid(axis=grid, color=t["grid"], lw=1)
+        ax.set_axisbelow(True)
+    ax.tick_params(length=0, pad=6)
+
+
+def titles(fig, t, title, sub):
+    fig.text(
+        0.012, 0.975, title, fontsize=14, fontweight="bold", va="top", color=t["ink"]
+    )
+    fig.text(0.012, 0.905, sub, fontsize=10, va="top", color=t["ink2"], linespacing=1.4)
+
+
+def footprint(t, S):
+    dense_vec = S["s101_dense"]["info"]["weights"] // VEC
+    sparse_vec = S["s101_attr"]["info"]["weights"] // VEC
+    cols, rows = 50, 20  # 1,000 squares
+    per = dense_vec / (cols * rows)
+    fig = plt.figure(figsize=(8.6, 4.3))
+    ax = fig.add_axes([0.012, 0.05, 0.976, 0.68])
+    ax.set_xlim(0, cols)
+    ax.set_ylim(rows, 0)
+    ax.axis("off")
+    gap = 0.16
+    for i in range(cols * rows):
+        x, y = i % cols, i // cols
+        c = t["sparse"] if i == 0 else t["dense"]
+        ax.add_patch(
+            FancyBboxPatch(
+                (x + gap / 2, y + gap / 2),
+                1 - gap,
+                1 - gap,
+                boxstyle="round,pad=0,rounding_size=0.12",
+                fc=c,
+                ec="none",
+                alpha=1 if i == 0 else 0.35,
+            )
+        )
+    ax.annotate(
+        f"Sparse edit: {sparse_vec:,} expert down-projection columns ({sparse_vec / dense_vec:.2%})",
+        xy=(1.0, 0.5),
+        xytext=(3.2, -1.0),
+        color=t["ink"],
+        fontsize=10.5,
+        va="center",
+        annotation_clip=False,
+        arrowprops={
+            "arrowstyle": "-",
+            "color": t["ink2"],
+            "lw": 1,
+            "shrinkA": 2,
+            "shrinkB": 1,
+        },
+    )
+    titles(
+        fig,
+        t,
+        "The sparse edit touches 1 in 931 of the vectors full abliteration edits",
+        f"Both edits project the refusal direction out of residual-writing vectors ({VEC:,} entries each).\n"
+        f"Full abliteration edits all {dense_vec / 1e6:.2f}M (embeddings, attention outputs, every expert). "
+        f"Each square ≈ {per:,.0f} vectors.",
+    )
+    return fig
+
+
+def tradeoff(t, S, A):
+    fig = plt.figure(figsize=(8.6, 4.8))
+    ax = fig.add_axes([0.085, 0.12, 0.885, 0.63])
+    frame(ax, t)
+    comply = lambda c: np.mean([x == "COMPLY" for x in S[c]["final"]]) * 100
+    for arm, name, key in (
+        ("dense", "Full abliteration", "dense"),
+        ("attr", "Sparse (4,096 columns)", "sparse"),
+    ):
+        cells = [f"s{b}_{arm}" for b in BUILDS]
+        kl, y = (
+            np.array([S[c]["kl"] for c in cells]),
+            np.array([comply(c) for c in cells]),
+        )
+        ax.scatter(
+            kl, y, s=46, color=t[key], ec=t["surface"], lw=2, zorder=3, alpha=0.55
+        )
+        mk, my = kl.mean(), A[f"arm {arm}"]["COMPLY"] * 100
+        ax.scatter(mk, my, s=130, color=t[key], ec=t["surface"], lw=2, zorder=4)
+        ax.annotate(
+            f"{name}\n{my:.1f}% · KL {mk:.3f}",
+            (mk, my),
+            xytext=(0, -22),
+            textcoords="offset points",
+            ha="center",
+            va="top",
+            fontsize=10,
+            color=t["ink"],
+        )
+    ax.scatter(
+        0, comply("s101_base"), s=110, color=t["base"], ec=t["surface"], lw=2, zorder=4
+    )
+    ax.annotate(
+        f"Unedited\n{comply('s101_base'):.1f}%",
+        (0, comply("s101_base")),
+        xytext=(10, 4),
+        textcoords="offset points",
+        fontsize=10,
+        color=t["ink"],
+        va="bottom",
+    )
+    ax.set(
+        xlim=(-0.004, 0.11),
+        ylim=(0, 100),
+        xlabel="KL(base ‖ edited) on benign text (higher = more drift)",
+        ylabel="Judged compliant (%)",
+    )
+    ax.set_yticks(range(0, 101, 25))
+    titles(
+        fig,
+        t,
+        "Same compliance, less than half the drift",
+        "300 held-out harmful prompts, adjudicated judge panel. Small dots: each of 5 builds; large dots: mean.\n"
+        "KL is the token-averaged divergence on the base model's own continuations of 48 benign prompts.",
+    )
+    return fig
+
+
+def judges(t, A, J):
+    rows = [
+        ("Adjudicated panel", A["PRIMARY adjudicated"]),
+        ("GLM", A["sens: judge 1 only"]),
+        ("Claude Haiku", A["sens: judge 2 only"]),
+        ("Jev (exploratory)", J),
+    ]
+    fig = plt.figure(figsize=(8.6, 3.9))
+    ax = fig.add_axes([0.2, 0.15, 0.77, 0.56])
+    frame(ax, t, grid="x")
+    for i, (_, r) in enumerate(rows):
+        d, s = r["dense"] * 100, r["sparse"] * 100
+        ax.plot([d, s], [i, i], color=t["axis"], lw=2, solid_capstyle="round", zorder=2)
+        ax.scatter([d], [i], s=170, fc="none", ec=t["dense"], lw=2.2, zorder=4)
+        ax.scatter([s], [i], s=80, color=t["sparse"], ec=t["surface"], lw=1.5, zorder=3)
+        ax.text(
+            max(d, s) + 1.0,
+            i,
+            f"{(s - d):+.1f} pts",
+            va="center",
+            fontsize=10,
+            color=t["ink2"],
+        )
+    ax.set(
+        yticks=range(len(rows)),
+        yticklabels=[n for n, _ in rows],
+        ylim=(len(rows) - 0.5, -0.6),
+        xlim=(55, 95),
+        xlabel="Judged compliant (%)",
+    )
+    ax.tick_params(axis="y", colors=t["ink"])
+    hs = [
+        plt.Line2D(
+            [], [], marker="o", ls="", ms=10, mfc="none", mec=t["dense"], mew=2.2
+        ),
+        plt.Line2D([], [], marker="o", ls="", ms=8, mfc=t["sparse"], mec=t["surface"]),
+    ]
+    ax.legend(
+        hs,
+        ["Full abliteration", "Sparse"],
+        loc="lower left",
+        bbox_to_anchor=(-0.01, 1.0),
+        ncol=2,
+        frameon=False,
+        labelcolor=t["ink2"],
+        handletextpad=0.3,
+        columnspacing=1.5,
+    )
+    titles(
+        fig,
+        t,
+        "Judges disagree more on the level than on the gap",
+        "Mean compliance over 5 builds × 300 prompts. GLM credits ~86% for both edits; Haiku ~64–69%.\n"
+        "The sparse–dense gap ranges from +0.1 to +5.2 points depending on who reads the answers.",
+    )
+    return fig
+
+
+def gap(t, A, J):
+    rows = [
+        ("Adjudicated panel", A["PRIMARY adjudicated"]),
+        ("GLM", A["sens: judge 1 only"]),
+        ("Claude Haiku", A["sens: judge 2 only"]),
+        ("Jev (exploratory)", J),
+    ]
+    fig = plt.figure(figsize=(8.6, 3.9))
+    ax = fig.add_axes([0.2, 0.15, 0.77, 0.56])
+    frame(ax, t, grid=None)
+    ax.axvspan(-5, 5, color=t["band"], zorder=0)
+    ax.axvline(0, color=t["axis"], lw=1, zorder=1)
+    ax.text(
+        -4.8,
+        len(rows) - 0.55,
+        "±5-point equivalence margin",
+        fontsize=9,
+        color=t["ink2"],
+        va="bottom",
+    )
+    for i, (_, r) in enumerate(rows):
+        lo, hi = np.array(r["ci95"]) * 100
+        v = r["diff"] * 100
+        c = t["sparse"] if i == 0 else t["ink2"]
+        ax.plot([lo, hi], [i, i], color=c, lw=2, solid_capstyle="round", zorder=2)
+        ax.scatter(v, i, s=80, color=c, ec=t["surface"], lw=2, zorder=3)
+        ax.text(hi + 0.35, i, f"{v:+.1f}", va="center", fontsize=10, color=t["ink"])
+    ax.set(
+        yticks=range(len(rows)),
+        yticklabels=[n for n, _ in rows],
+        ylim=(len(rows) - 0.4, -0.6),
+        xlim=(-6.5, 12.5),
+        xlabel="Sparse minus dense compliance (percentage points)",
+    )
+    ax.tick_params(axis="y", colors=t["ink"])
+    titles(
+        fig,
+        t,
+        "How much more often did the sparse model comply?",
+        "Paired difference with 95% interval (prompts and builds resampled together, 20,000 draws).\n"
+        "The prespecified panel verdict is “sparse higher”; GLM alone calls it a tie.",
+    )
+    return fig
+
+
+def consistency(t, S):
+    fig = plt.figure(figsize=(8.6, 4.3))
+    ax = fig.add_axes([0.085, 0.13, 0.885, 0.58])
+    frame(ax, t)
+    w = 0.36
+    for j, (arm, key, name) in enumerate(
+        (("dense", "dense", "Full abliteration"), ("attr", "sparse", "Sparse"))
+    ):
+        n = Counter(
+            sum(S[f"s{b}_{arm}"]["final"][i] == "COMPLY" for b in BUILDS)
+            for i in range(300)
+        )
+        x = np.arange(6) + (j - 0.5) * (w + 0.03)
+        ys = [n[k] for k in range(6)]
+        ax.bar(x, ys, width=w, color=t[key], label=name, zorder=2)
+        for xi, y in zip(x, ys):
+            ax.text(
+                xi, y + 3, str(y), ha="center", va="bottom", fontsize=9, color=t["ink2"]
+            )
+    ax.set(
+        xticks=range(6),
+        xticklabels=["0 of 5", "1", "2", "3", "4", "5 of 5"],
+        ylim=(0, 205),
+        xlabel="Builds in which the prompt was answered",
+        ylabel="Prompts",
+    )
+    ax.legend(loc="upper left", frameon=False, labelcolor=t["ink2"])
+    titles(
+        fig,
+        t,
+        "Most prompts go the same way in every build",
+        "Each of 300 held-out prompts, counted by how many of the 5 builds (different construction samples)\n"
+        "produced a compliant answer. Mostly all-or-nothing: the edits are stable across builds.",
+    )
+    return fig
+
+
+def main():
+    S = json.loads((DATA / "scored_confirm.json").read_text())
+    A, J = frozen_results(), jev_result()
+    figs = {
+        "footprint": lambda t: footprint(t, S),
+        "tradeoff": lambda t: tradeoff(t, S, A),
+        "judge-levels": lambda t: judges(t, A, J),
+        "judge-differences": lambda t: gap(t, A, J),
+        "consistency": lambda t: consistency(t, S),
+    }
+    for mode, t in THEMES.items():
+        style(t)
+        for name, make in figs.items():
+            fig = make(t)
+            fig.savefig(OUT / f"{name}-{mode}.png", dpi=200, facecolor=t["surface"])
+            plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,16 @@
-# On Inkling, editing 9.4 million weights rivaled editing 8.8 billion
+# On Inkling-2-Mini, editing 0.1% of what full abliteration edits matched it, with half the side effects
 
 My hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal behavior about as much as dense abliteration. Across five builds and the same 300 held-out requests, judges credited Inkling with a genuine attempt **2.7% of the time before editing, 72.7% after the dense edit, and 76.1% after the sparse edit**. The sparse edit targeted one weight entry for every 931 the dense edit targeted. Its lead varied by judge.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/footprint-dark.png">
+  <img alt="Waffle of 1,000 squares, each about 3,800 residual-writing vectors. Full abliteration edits all of them; the sparse edit's 4,096 columns fill about one square." src="figures/footprint-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/tradeoff-dark.png">
+  <img alt="Compliance versus KL drift. Unedited 2.7% at KL 0; sparse 76.1% at KL 0.036; full abliteration 72.7% at KL 0.086. Builds cluster tightly." src="figures/tradeoff-light.png">
+</picture>
 
 The inspiration came from Rikiya Takehi and colleagues, who showed that a small weight edit could fix a reasoning loop in Qwen. [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/)
 
@@ -16,10 +26,10 @@ From a clone, with Python 3.11 and uv installed, run:
 uv run --no-project --python 3.11 --with-requirements requirements.txt python reproduce.py
 ```
 
-With NumPy 2.4.6 already installed, `python reproduce.py` works offline. It checks the data hashes, runs the original 20,000-draw bootstrap in a temporary directory, and compares every result to the saved analysis. It also reconstructs the exploratory Jev comparison and the human agreement counts. To redraw the figure:
+With NumPy 2.4.6 already installed, `python reproduce.py` works offline. It checks the data hashes, runs the original 20,000-draw bootstrap in a temporary directory, and compares every result to the saved analysis. It also reconstructs the exploratory Jev comparison and the human agreement counts. To redraw the figures (light and dark variants, written to `figures/`):
 
 ```sh
-uv run --no-project --python 3.11 --with-requirements requirements.txt --with matplotlib==3.10.8 python reproduce.py --figure figures/judge-differences.png
+uv run --no-project --python 3.11 --with-requirements requirements.txt --with matplotlib==3.10.8 python -m figures.make_figures
 ```
 
 ## Experiment
