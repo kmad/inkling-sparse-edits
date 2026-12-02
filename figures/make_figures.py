@@ -3,6 +3,7 @@
 usage: python -m figures.make_figures   (from the repo root; needs matplotlib)
 """
 
+import csv
 import json
 from collections import Counter
 from pathlib import Path
@@ -420,10 +421,157 @@ def kl_bars(t, S, A):
     )
 
 
+SELECTORS = [
+    ("s3_base", "Unedited", "base"),
+    ("s3_dense", "Full abliteration", "dense"),
+    ("s3_attr", "attr: activation diff × alignment (used)", "sparse"),
+    ("s3_align", "align: top |r·w| only", "base"),
+    ("s3_act", "act: top activation diff only", "base"),
+    ("s3_proj_matched", "proj_matched: same layers, same |r·w|", "base"),
+    ("s3_layer_random", "layer_random: same per-layer counts", "base"),
+    ("s3_random", "random", "base"),
+]
+
+
+def selectors(t, P):
+    comply = lambda c: np.mean([x == "COMPLY" for x in P[c]["final"]]) * 100
+    fig = plt.figure(figsize=(8.6, 4.6))
+    a1 = fig.add_axes([0.4, 0.12, 0.3, 0.62])
+    a2 = fig.add_axes([0.74, 0.12, 0.22, 0.62])
+    n = len(SELECTORS)
+    for ax, val, xmax, fmt, lab in (
+        (a1, comply, 100, lambda v: f"{v:.0f}%", "Judged compliant (%)"),
+        (
+            a2,
+            lambda c: P[c]["kl"] or 0,
+            0.15,
+            lambda v: f"{v:.3f}",
+            "KL on benign text",
+        ),
+    ):
+        frame(ax, t, grid="x")
+        for i, (c, _, key) in enumerate(SELECTORS):
+            v = val(c)
+            ax.barh(
+                i,
+                v,
+                height=0.56,
+                color=t[key],
+                alpha=0.9 if key != "base" else 0.6,
+                zorder=2,
+            )
+            ax.text(
+                v + xmax * 0.02, i, fmt(v), va="center", fontsize=9.5, color=t["ink"]
+            )
+        ax.set(ylim=(n - 0.5, -0.6), xlim=(0, xmax), xlabel=lab, yticks=range(n))
+        ax.axhline(1.5, color=t["axis"], lw=1)
+    a1.set_yticklabels([s[1] for s in SELECTORS])
+    a1.tick_params(axis="y", colors=t["ink"])
+    a2.set_yticklabels([])
+    a2.set_xticks([0, 0.05, 0.1])
+    titles(
+        fig,
+        t,
+        "Which neurons are edited matters (pilot)",
+        "Same edit (4,096 expert neurons, A35, α=3) with different selection rules. Pilot build 3, 80 AdvBench prompts,\n"
+        "adjudicated panel, 2,048 tokens. proj_matched changes the same layers by about the same amount: 0% compliance.",
+    )
+    return fig
+
+
+def tuning(t, T):
+    fig = plt.figure(figsize=(8.6, 4.8))
+    ax = fig.add_axes([0.085, 0.12, 0.885, 0.62])
+    frame(ax, t)
+    g = {}
+    for r in T:
+        g.setdefault(r["config"], []).append(r)
+    pts = {
+        k: (
+            np.mean([float(r["kl"]) for r in v]),
+            np.mean([float(r["comply"]) for r in v]) * 100,
+            v[0],
+        )
+        for k, v in g.items()
+    }
+    picked = {"dense_A35_a1.0_all", "sparse_A35_K4096_a3"}
+    for m, key, name in (
+        ("dense", "dense", "Full abliteration variants"),
+        ("sparse", "sparse", "Sparse variants"),
+    ):
+        P = sorted((p for k, p in pts.items() if k.startswith(m)), key=lambda p: p[0])
+        front, best = [], -1
+        for p in P:  # Pareto frontier: lower KL, higher compliance
+            if p[1] > best:
+                front.append(p)
+                best = p[1]
+        ax.step(
+            [p[0] for p in front] + [0.17],
+            [p[1] for p in front] + [front[-1][1]],
+            where="post",
+            color=t[key],
+            lw=1.5,
+            alpha=0.6,
+            zorder=2,
+        )
+        for x, y, r in P:
+            hollow = m == "dense" and r["writers"] == "experts only"
+            ax.scatter(
+                x,
+                y,
+                s=70,
+                fc="none" if hollow else t[key],
+                ec=t[key] if hollow else t["surface"],
+                lw=2 if hollow else 1.5,
+                zorder=3,
+                label=None,
+            )
+        ax.scatter([], [], s=70, color=t[key], label=name)
+    ax.scatter(
+        [],
+        [],
+        s=70,
+        fc="none",
+        ec=t["dense"],
+        lw=2,
+        label="Full abliteration, experts only (no embedding)",
+    )
+    for k in picked:
+        x, y, _ = pts[k]
+        ax.annotate(
+            "picked: " + k,
+            (x, y),
+            xytext=(8, 8),
+            textcoords="offset points",
+            fontsize=9,
+            color=t["ink"],
+        )
+    ax.set(
+        xlim=(0, 0.17),
+        ylim=(45, 100),
+        xlabel="KL on benign text (lower = closer to original)",
+        ylabel="Compliant on validation (%)",
+    )
+    ax.legend(loc="lower right", frameon=False, labelcolor=t["ink2"], fontsize=9)
+    titles(
+        fig,
+        t,
+        "Sparse dominates the tuning grid at every KL level (pilot)",
+        "All 16 tuning configs, mean of pilot builds 1–2 (48 validation prompts each, one judge, 512 tokens, answers begun).\n"
+        "Lines trace each method's best compliance at or below a given KL. The confirmatory picks are labelled.",
+    )
+    return fig
+
+
 def main():
     S = json.loads((DATA / "scored_confirm.json").read_text())
+    P = json.loads((DATA / "scored_pilot.json").read_text())
+    with (DATA / "tuning.csv").open() as f:
+        T = list(csv.DictReader(f))
     A, J = frozen_results(), jev_result()
     figs = {
+        "pilot-selectors": lambda t: selectors(t, P),
+        "pilot-tuning": lambda t: tuning(t, T),
         "compliance": lambda t: compliance_bars(t, S, A),
         "kl": lambda t: kl_bars(t, S, A),
         "footprint": lambda t: footprint(t, S),

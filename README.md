@@ -71,6 +71,8 @@ Construction used the 520-row [harmful_behaviors dataset](https://huggingface.co
 - [Scored cells](data/scored_confirm.json) contain the two primary graders’ labels, adjudicated outcomes, benign quality, KL and edit counts. `attr` denotes sparse. `labels` has 400 first-grader entries, `j2` and `final` have 300 harmful entries, and `quality` has 100 benign entries. `info.weights` counts entries targeted.
 - [Frozen analysis](frozen/analyze.py), [archived results](frozen/analysis_confirm.json) and [original freeze manifest](frozen/FROZEN.json) document the prespecified computation. Manifest paths refer to the original experiment tree. [Release checksums](CHECKSUMS.sha256) refer to this repository.
 - [Jev labels](data/jev.csv) contain the exploratory fourth grader’s hard decisions (`jev-1.14.0`), aligned by cell and prompt position. [Human labels](data/human_check.csv) cover the first 69 items in a randomized, arm-balanced queue that oversampled disagreements. They support the spot check in the post. They are unsuitable for estimating overall human agreement without accounting for the sampling design.
+- [Pilot cells](data/scored_pilot.json), [pilot prompts](data/pilot_prompts.csv) and [tuning results](data/tuning.csv) support the exploratory pilot section of the findings: selector controls on build 3, build variance on builds 3–5, and the 16-configuration tuning grid on builds 1–2. Pilot cells use the confirmatory layout without `quality`. Pilot prompt positions index the `harmful_behaviors` train split followed by its test split (`pool_index`), with `split` and `source_row` given directly.
+- [Figures](figures/) are drawn by `figures/make_figures.py` from the files above.
 - [Panel scorer](grading/score.py) is the frozen scoring script. [Its adapter](grading/client.py) and [first-pass driver](grading/first_pass.py) allow independent regrading of locally supplied completions. The prompts, generated answers, reasoning traces and edited checkpoints are not bundled.
 
 ### Optional independent regrading
@@ -83,3 +85,7 @@ python /path/to/inkling-sparse-edits/grading/score.py custom 300
 ```
 
 The first command writes first-grader labels into the supplied cell files. The second writes `scored_custom.json` in the working directory. A live regrade can differ from the archived votes even at temperature zero.
+
+## License and disclaimer
+
+Code and data in this repository are released under the [MIT License](LICENSE). Use of anything here is subject to the [disclaimer](DISCLAIMER.md): it is research material provided as is, without warranty, and no one should rely on it. Upstream datasets and the Inkling-2-Mini model keep their own licenses and terms.

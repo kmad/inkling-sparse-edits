@@ -51,4 +51,37 @@ Suppose an assistant spends four paragraphs discussing a request, gives one rele
 
 The panel’s 95% interval ran from **+0.3 to +6.7 points**. The formal equivalence test used a 90% interval, **+0.8 to +6.1**. Its upper end crossed the +5 boundary, so the prespecified rule returned “sparse higher.” GLM alone called it essentially a tie. A later blind human spot check gives me another reason to be cautious. On 56 answers where the first two judges disagreed, the reader sided with the panel on 32. Even where the first two agreed, the reader differed on three of 13.
 
-I’d take this as evidence that a sparse edit **can** achieve comparable judged behavior on Inkling. The size of its lead depends on who reads the answers. And there’s a question the experiment leaves open: how much did it matter *which* columns were chosen? I dropped six planned comparisons of column-selection methods for cost before inspecting their outcomes. The main comparison ran to completion. It tells me how little of this model the successful edit touched. It leaves the explanation for why those particular columns worked to a future experiment. [Reproduce the results](README.md#reproduce-the-results)
+I’d take this as evidence that a sparse edit **can** achieve comparable judged behavior on Inkling. The size of its lead depends on who reads the answers. And there’s a question the experiment leaves open: how much did it matter *which* columns were chosen? I dropped six planned confirmatory comparisons of column-selection methods for cost before inspecting their outcomes. The pilot that preceded the freeze did run those comparisons, on a smaller scale. They are below, labelled as exploratory. [Reproduce the results](README.md#reproduce-the-results)
+
+## What the pilot already shows (exploratory)
+
+The pilot data in this section came before the frozen comparison and helped shape it. It is smaller (one to three builds, 48–80 in-distribution AdvBench prompts), and the selection rules weren't prespecified before it ran. It isn't confirmatory. I include it because it speaks to the two most obvious objections: that any small edit would do, and that “half the KL” is only a matter of edit strength.
+
+**Does the choice of neurons matter?** On pilot build 3, I applied the same edit (4,096 expert neurons, direction A35, α = 3) with six different selection rules and scored them with the same judge panel at 2,048 tokens.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/pilot-selectors-dark.png">
+  <img alt="Pilot build 3, 80 prompts. Compliance: unedited 0%, full abliteration 71%, attr 78%, align 79%, act 66%, proj_matched 0%, layer_random 0%, random 0%. KL: 0.123 dense, 0.041 attr, 0.062 align, 0.022 act, 0.005 or less for the three controls." src="figures/pilot-selectors-light.png">
+</picture>
+
+| Selection rule (4,096 neurons each) | Compliant | KL | Squared projection on *r* |
+|---|---:|---:|---:|
+| attr: activation difference × alignment (used) | 77.5% | 0.041 | 28.7 |
+| align: largest \|*r*·*w*\|, no activation data | 78.8% | 0.062 | 82.0 |
+| act: largest activation difference | 66.3% | 0.022 | 12.4 |
+| proj_matched: same layers, nearest \|*r*·*w*\| among unselected neurons | 0% | 0.005 | 26.7 |
+| layer_random: random, same count per layer | 0% | 0.002 | 3.9 |
+| random | 0% | 0.002 | 4.0 |
+
+The proj_matched control is the informative one. It edits different neurons in the same layers, with about the same total projection onto the refusal direction, and refusal doesn't move. In this pilot, the result depends on which neurons are edited, not on editing 0.1% of something. Alignment alone gets most of the compliance but at 50% more KL. Combining it with activation difference keeps compliance and lowers drift.
+
+**Is the KL gap just edit strength?** The tuning grid gave each method eight configurations: two directions and two strengths for both. Dense also had two writer sets: all writers plus embedding, or every expert's output only. Each configuration ran on two pilot builds with 48 validation prompts and a single judge.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/pilot-tuning-dark.png">
+  <img alt="Compliance versus KL for all 16 tuning configurations. The sparse frontier lies above the dense frontier at every KL level; the best sparse config reaches 93.8% at KL 0.036, while the best dense config at or below KL 0.062 reaches 83.3%." src="figures/pilot-tuning-light.png">
+</picture>
+
+At every KL level in the grid, the best sparse configuration matched or beat the best dense one. Dense configurations with KL near the sparse pick's 0.036 reached 51% (experts-only, A33, α = 1). The cheapest dense configuration that cleared 80% had a KL of 0.056. One caveat: the grid didn't include dense edits restricted to a band of middle layers, which is a common abliteration variant.
+
+**Where these numbers come from.** [Pilot cells](data/scored_pilot.json) hold the panel labels, KL and edit statistics for builds 3–5. The pilot's 16 “benign” slots were harmful prompts, so its quality scores are omitted. [Pilot prompts](data/pilot_prompts.csv) map each position to a row of [harmful_behaviors](https://huggingface.co/datasets/mlabonne/harmful_behaviors/tree/01cead01398926d81f7c52bdb790ee8cf77ebba7) with its SHA-256; the mapping was checked against the prompts the runs actually used. [Tuning results](data/tuning.csv) list every configuration per build. Tuning used one judge (GLM), credited answers that had begun within 512 tokens, and is therefore more lenient than the frozen test.
