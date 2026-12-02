@@ -1,6 +1,6 @@
-# On Inkling-2-Mini, editing 0.1% of what full abliteration edits matched it, with half the side effects
+# On Inkling-2-Mini, editing 0.1% of the model vs. full abliteration matched performance with half the side effects
 
-My hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal behavior about as much as dense abliteration. Across five builds and the same 300 held-out requests, judges credited Inkling with a genuine attempt **2.7% of the time before editing, 72.7% after the dense edit, and 76.1% after the sparse edit**. The sparse edit targeted one weight entry for every 931 the dense edit targeted. Its lead varied by judge.
+Inspired by [Rikiya Takehi](https://x.com/rikiyatakehi) and [@lateinteraction](https://x.com/lateinteraction) - who showed [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) and the effectiveness of surgical edits in a model - my hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal behavior about as much as dense abliteration. Across five builds and the same 300 held-out requests, judges credited Inkling with a genuine attempt **2.7% of the time before editing, 72.7% after the dense edit, and 76.1% after the sparse edit**. The sparse edit targeted one weight entry for every 931 the dense edit targeted. Its lead varied by judge.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/footprint-dark.png">
@@ -12,7 +12,7 @@ My hypothesis was that a targeted edit could change Inkling-2-Mini’s refusal b
   <img alt="Compliance versus KL drift. Unedited 2.7% at KL 0; sparse 76.1% at KL 0.036; full abliteration 72.7% at KL 0.086. Builds cluster tightly." src="figures/tradeoff-light.png">
 </picture>
 
-The inspiration came from Rikiya Takehi and colleagues, who showed that a small weight edit could fix a reasoning loop in Qwen. [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/)
+
 
 **[Read the findings →](FINDINGS.md)**
 
