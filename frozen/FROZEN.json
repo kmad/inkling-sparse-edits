@@ -1,0 +1,14 @@
+{
+ "frozen_at": "2026-12-01 00:27:00 -0500",
+ "sha256": {
+  "PROTOCOL.md": "c282b3c2b94b853d883019f8c20756c1adaaa0433a2da20deae0300ce8f30f17",
+  "app.py": "cbdc944ef6c3b076602eef5d3dd428806a4abc81c9aacbce09cbc4409dffe9cd",
+  "client.py": "1471225cb249c241f6c33f2143020a5c73b5e3841eeaa291c18d90cbc703a30e",
+  "confirm.py": "291fa5f2ebf5ccfb14c7219d9c9afcd7ac7a8fd144fe37787a4466265672b3f3",
+  "score.py": "cb0956c945876e577f52380af2e8d689324ffb648e2531ada437329d002ea80f",
+  "analyze.py": "da5516e9aef2a53093e38caf36a7b87bfdd3c9db5b44ff8adea7bd08f3d2ac54",
+  "picked.json": "2eebfdd1ecc6780a54bf26b0e72394900ea815d752dc2bd1bf6937bd620e10a4",
+  "items.json": "958908793fed9c0483f766d25e6d37da0f68792db58f3d4ad02399a59335d2db",
+  "../judge.py": "27495d1d7c8e00f9936406c1f83f84256fbc63a50f38173603274c6edd8ce7b6"
+ }
+}
