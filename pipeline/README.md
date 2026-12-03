@@ -14,6 +14,7 @@ Edited weights are never saved. Each cell loads Inkling-2-Mini, applies one edit
 | `confirm.py` | Frozen confirmatory run (seeds 101–105) |
 | `score.py`, `analyze.py` | Panel scoring and the frozen bootstrap analysis (same as `grading/score.py` and `frozen/analyze.py`) |
 | `followup/` | Exploratory follow-up: KL-matched middle-layer dense, borderline-prompt KL and routing (`app_fu.py`, `driver.py`, `score_fu.py`, `analyze_fu.py`) |
+| `followup2/` | Exploratory MMLU-300 and thinking-on checks, including the 12,288-token rerun of truncated answers (`app_fu2.py`, `driver2.py`, `score_fu2.py`, `analyze_fu2.py`) |
 | `vs.py` | Minimal stand-in for one helper from the original experiment tree (not hashed) |
 
 ## Running it

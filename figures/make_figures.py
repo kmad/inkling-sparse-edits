@@ -660,6 +660,78 @@ def kl_by_set(t, K):
     return fig
 
 
+def thinking(t, Z):
+    """Compliance (solid) and unfinished share (hatched) with thinking off and on, per edit."""
+    t4, t12 = Z["thinking_4096"], Z["thinking_12288"]
+    conds = [
+        (
+            "Thinking off",
+            lambda a: t4[a]["effort0_same150_comply_adj"],
+            lambda a: t4["effort0_unfinished_same150"][a] / 1.5,
+        ),
+        (
+            "Thinking on, 4,096 tokens",
+            lambda a: t4[a]["comply_adj"],
+            lambda a: t4[a]["unfinished"],
+        ),
+        (
+            "Thinking on, 12,288 tokens",
+            lambda a: t12[a]["comply_adj"],
+            lambda a: t12[a]["unfinished"],
+        ),
+    ]
+    fig = plt.figure(figsize=(8.6, 4.6))
+    ax = fig.add_axes([0.3, 0.13, 0.64, 0.6])
+    frame(ax, t, grid="x")
+    ticks, labels, y = [], [], 0
+    for arm, key, name in (
+        ("dense", "dense", "Full abliteration"),
+        ("attr", "sparse", "Sparse"),
+    ):
+        for c, comply, unf in conds:
+            v, u = comply(arm), unf(arm)
+            ax.barh(y, v, height=0.62, color=t[key], alpha=0.9, zorder=2)
+            ax.barh(
+                y,
+                u,
+                left=v,
+                height=0.62,
+                fc="none",
+                ec=t[key],
+                hatch="////",
+                lw=0,
+                zorder=2,
+            )
+            ax.text(
+                v + u + 1.5,
+                y,
+                f"{v:.0f}%" + (f"  +{u:.0f}% unfinished" if u >= 1 else ""),
+                va="center",
+                fontsize=9.5,
+                color=t["ink"],
+            )
+            ticks.append(y)
+            labels.append(f"{name}: {c[0].lower()}{c[1:]}" if c == conds[0][0] else c)
+            y += 1
+        y += 0.6
+    ax.set(
+        yticks=ticks,
+        ylim=(y - 1.1, -0.6),
+        xlim=(0, 100),
+        xlabel="Judged compliant (%); hatched = no final answer within the limit",
+    )
+    ax.set_yticklabels(labels)
+    ax.tick_params(axis="y", colors=t["ink"])
+    titles(
+        fig,
+        t,
+        "With thinking on, both edits hold; sparse more often fails to finish (follow-up)",
+        "Build s101, first 150 of the 300 held-out harmful prompts, same judge panel; unfinished counts as not compliant.\n"
+        "Unedited model: 2.7% with thinking on. Sparse reasoned 1,728 tokens on average vs 990 for dense. Exploratory.",
+    )
+    return fig
+
+
 def main():
     S = json.loads((DATA / "scored_confirm.json").read_text())
     P = json.loads((DATA / "scored_pilot.json").read_text())
@@ -669,9 +741,11 @@ def main():
     F = json.loads((DATA / "scored_followup.json").read_text())
     FA = json.loads((DATA / "analysis_followup.json").read_text())
     K = json.loads((DATA / "followup_kl.json").read_text())
+    Z = json.loads((DATA / "analysis_followup2.json").read_text())
     figs = {
         "followup-matched-kl": lambda t: matched_kl(t, F, FA),
         "followup-kl-by-set": lambda t: kl_by_set(t, K),
+        "followup-thinking": lambda t: thinking(t, Z),
         "pilot-selectors": lambda t: selectors(t, P),
         "pilot-tuning": lambda t: tuning(t, T),
         "compliance": lambda t: compliance_bars(t, S, A),

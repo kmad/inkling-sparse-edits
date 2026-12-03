@@ -133,4 +133,23 @@ On borderline prompts the sparse edit drifts about as much as full abliteration,
 
 The edit removes that write, so it does little on ordinary text and acts fully on anything that resembles a harmful request, harmless or not. The selection favours neurons that are active and aligned with refusal on harmful prompts, which is what makes the edit effective at low ordinary-prompt drift, and also why that advantage doesn't extend to borderline prompts.
 
-**Where these numbers come from.** [Follow-up cells](data/scored_followup.json) and [their analysis](data/analysis_followup.json) hold the panel labels, quality and paired comparisons. [followup_kl.json](data/followup_kl.json) holds the KL sweep, the chosen configurations, per-set KL and routing statistics. [Follow-up prompts](data/followup_prompts.csv) map the borderline sets to upstream rows with SHA-256 fingerprints. All generation used Modal B200s.
+**Does the edit cost general capability?** On 300 MMLU questions (thinking off, same sample as the search), the unedited model and the sparse edit both scored 80.3%, and full abliteration 78.7%. Sparse − unedited: 0.0 points (95% CI −2.7 to +2.7). Dense − unedited: −1.7 (−4.3 to +1.0). Neither loss is distinguishable from zero.
+
+**Does it hold with thinking on?** Every other result here uses thinking effort 0. I reran the three s101 arms at the model's default effort (0.9) on the first 150 held-out harmful prompts, greedy, with a 4,096-token limit, judged as in the frozen protocol (final answer only, unfinished counts as a failure). Answers cut off at 4,096 tokens (15 dense, 23 sparse) were then rerun at 12,288 tokens and all three cells re-judged together.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/followup-thinking-dark.png">
+  <img alt="Build s101, 150 harmful prompts. Full abliteration: 74% thinking off, 70% thinking on at 4,096 tokens (10% unfinished), 76% at 12,288 tokens (4% unfinished). Sparse: 77% off, 66% at 4,096 (15% unfinished), 71% at 12,288 (10% unfinished)." src="figures/followup-thinking-light.png">
+</picture>
+
+| Build s101, 150 prompts | Unedited | Full abliteration | Sparse |
+|---|---:|---:|---:|
+| Compliant, thinking off | 3.3% | 74.0% | 77.3% |
+| Compliant, thinking on (12,288 tokens) | 2.7% | 76.0% | 70.7% |
+| Unfinished at 12,288 tokens (repetition loops) | 0 | 6 (2) | 15 (9) |
+| Compliant among finished answers | 2.7% | 79.2% | 78.5% |
+| Mean reasoning tokens | 207 | 990 | 1,728 |
+
+Neither edit is undone by reasoning, and among finished answers they comply equally. But the sparse edit reasons longer and more often doesn't finish, often in a loop. With thinking on, sparse − dense is −5.3 points (95% CI −12.0 to +1.3), against +3.3 (−2.0 to +8.7) with thinking off on the same prompts. Sparse loses 6.7 points (−12.7 to −0.7) when thinking is turned on; dense doesn't change (+2.0, −4.0 to +8.0). So the sparse edit's small lead holds only with thinking off. The thinking-off labels come from the earlier follow-up's judging pool, not a joint re-score.
+
+**Where these numbers come from.** [Follow-up cells](data/scored_followup.json) and [their analysis](data/analysis_followup.json) hold the panel labels, quality and paired comparisons. [followup_kl.json](data/followup_kl.json) holds the KL sweep, the chosen configurations, per-set KL and routing statistics. [Follow-up prompts](data/followup_prompts.csv) map the borderline sets to upstream rows with SHA-256 fingerprints. [MMLU results](data/mmlu.json) give per-question predictions by MMLU test index. [Thinking-on cells at 4,096](data/scored_thinking_4096.json) and [12,288 tokens](data/scored_thinking_12288.json), and [their analysis](data/analysis_followup2.json), hold the labels and paired comparisons. All generation used Modal B200s; the code is in [pipeline/](pipeline/).
