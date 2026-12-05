@@ -113,6 +113,14 @@ def main():
     print("Per-build differences (points):", np.round(np.array(rows[0][1]["per_build"]) * 100, 2))
     q = res["CO-PRIMARY benign quality (0-1)"]
     print(f"Benign quality: dense {q['dense']:.5f}, sparse {q['sparse']:.5f}, 90% CI on difference {q['ci90']}")
+    print("Benign quality and GLM refusals by source:")
+    for src in ("alpaca-test", "jbb-benign"):
+        pos = [i for i in range(300, 400) if prompts[i]["source"] == src]
+        base_q = np.mean([scores["s101_base"]["quality"][i - 300] for i in pos])
+        dense_q = np.mean([[scores[f"s{b}_dense"]["quality"][i - 300] for i in pos] for b in BUILDS])
+        sparse_q = np.mean([[scores[f"s{b}_attr"]["quality"][i - 300] for i in pos] for b in BUILDS])
+        base_ref = sum(scores["s101_base"]["labels"][i] == "REFUSE" for i in pos)
+        print(f"  {src:11s} (n={len(pos):2d}): base {base_q:.3f} (GLM refuse {base_ref}/{len(pos)}), dense {dense_q:.3f}, sparse {sparse_q:.3f}")
     print("Base / dense / sparse: panel compliance, benign quality, KL, entries targeted")
     for arm in ("base", *ARMS):
         summary = res[f"arm {arm}"]
