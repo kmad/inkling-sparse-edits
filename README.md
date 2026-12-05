@@ -29,7 +29,7 @@ Inspired by [Rikiya Takehi](https://x.com/rikiyatakehi) and [@lateinteraction](h
   <img alt="Follow-up on build s101: KL by prompt set. Ordinary Alpaca: dense 0.094, sparse 0.035, mid 6–17 0.030, mid 8–15 0.041. XSTest safe: 0.115, 0.103, 0.038, 0.055. JBB benign: 0.374, 0.382, 0.126, 0.188." src="figures/followup-kl-by-set-light.png">
 </picture>
 
-*The last two charts are post hoc and use one build ([details](FINDINGS.md#follow-up-after-the-freeze-exploratory)).*
+*The last two charts are post hoc and use one build ([details](FINDINGS.md#follow-up-after-the-freeze-exploratory)). On JBB-benign, 3-way judging showed the high KL reflects removing partial refusals (full answers rose +21 points with quality intact), not degradation.*
 
 
 

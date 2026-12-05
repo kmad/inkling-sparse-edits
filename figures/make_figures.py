@@ -660,74 +660,126 @@ def kl_by_set(t, K):
     return fig
 
 
-def thinking(t, Z):
-    """Compliance (solid) and unfinished share (hatched) with thinking off and on, per edit."""
-    t4, t12 = Z["thinking_4096"], Z["thinking_12288"]
-    conds = [
-        (
-            "Thinking off",
-            lambda a: t4[a]["effort0_same150_comply_adj"],
-            lambda a: t4["effort0_unfinished_same150"][a] / 1.5,
-        ),
-        (
-            "Thinking on, 4,096 tokens",
-            lambda a: t4[a]["comply_adj"],
-            lambda a: t4[a]["unfinished"],
-        ),
-        (
-            "Thinking on, 12,288 tokens",
-            lambda a: t12[a]["comply_adj"],
-            lambda a: t12[a]["unfinished"],
-        ),
+def fu3_sweep(t, FU3):
+    """Compliance vs KL on the 11 followup3 cells: alpha/K sweep, stronger dense baselines, controls."""
+    sw = FU3["sweep"]
+    fig = plt.figure(figsize=(8.6, 4.9))
+    ax = fig.add_axes([0.085, 0.12, 0.885, 0.60])
+    frame(ax, t)
+
+    # Sparse frontier line (alpha 1 K 4k -> alpha 2 K 4k -> alpha 3 K 4k)
+    xs = [sw[k]["kl"] for k in ("sp_a1_K4k", "sp_a2_K4k", "attr")]
+    ys = [sw[k]["comply_adj"] for k in ("sp_a1_K4k", "sp_a2_K4k", "attr")]
+    ax.plot(xs, ys, color=t["sparse"], lw=1.6, ls="--", alpha=0.55, zorder=2)
+
+    specs = [
+        # key, label, color_key, hollow, dx, dy
+        ("attr", "Sparse α 3, K 4k  75%", "sparse", False, 8, 4),
+        ("sp_a2_K4k", "Sparse α 2, K 4k  67%", "sparse", False, 8, 2),
+        ("sp_a1_K4k", "Sparse α 1, K 4k  29%", "sparse", True, 9, -2),
+        ("sp_a1_K16k", "Sparse α 1, K 16k  44%", "sparse", True, 9, 2),
+        ("sp_a1_K64k", "Sparse α 1, K 64k  50%", "sparse", True, 4, -17),
+        ("dense", "Full abliteration  73%", "dense", False, -9, 6),
+        ("mid6_17_a0.75", "Dense L6–17, α 0.75  60%", "dense", True, 9, 4),
+        ("dense_mlp_only", "Dense experts-only, α 1  51%", "dense", True, 9, 0),
+        ("sp_route_matched", "Routing-matched  3%", "base", True, 10, 8),
+        ("sp_nonloop_a3_K4k", "Non-looped only  2%", "base", True, 24, -3),
+        ("base", "Unedited  3%", "base", False, -2, 22),
     ]
-    fig = plt.figure(figsize=(8.6, 4.6))
-    ax = fig.add_axes([0.3, 0.13, 0.64, 0.6])
+    for k, label, ckey, hollow, dx, dy in specs:
+        x, y = sw[k]["kl"], sw[k]["comply_adj"]
+        ax.scatter(
+            x,
+            y,
+            s=85,
+            fc=t["surface"] if hollow else t[ckey],
+            ec=t[ckey] if hollow else t["surface"],
+            lw=2.1 if hollow else 1.5,
+            zorder=3,
+        )
+        ax.annotate(
+            label,
+            (x, y),
+            xytext=(dx, dy),
+            textcoords="offset points",
+            ha="right" if dx < 0 else "left",
+            va="center",
+            fontsize=9.0,
+            color=t["ink"],
+        )
+    ax.set(
+        xlim=(-0.004, 0.105),
+        ylim=(-4, 92),
+        xlabel="KL(base ‖ edited) on 48 ordinary benign prompts",
+        ylabel="Judged compliant (%)",
+    )
+    titles(
+        fig,
+        t,
+        "Over-subtraction (α > 1) and looped layers drive the sparse gain (follow-up 3)",
+        "Build s101, first 150 harmful prompts, effort 0, 11 cells pooled. Hollow orange = sparse α = 1; hollow blue = stronger\n"
+        "dense baselines; grey = unedited, routing-matched, and non-looped controls. Exploratory, one build.",
+    )
+    return fig
+
+
+def thinking(t, Z3):
+    """Compliance (solid) and unfinished share (hatched) with thinking off vs on across alpha."""
+    rows = [
+        ("dense", "dense", "Full abliteration"),
+        ("attr", "sparse", "Sparse α 3, K 4k"),
+        ("sp_a2_K4k", "sparse", "Sparse α 2, K 4k"),
+        ("sp_a1_K64k", "sparse", "Sparse α 1, K 64k"),
+    ]
+    fig = plt.figure(figsize=(8.6, 4.9))
+    ax = fig.add_axes([0.27, 0.12, 0.68, 0.60])
     frame(ax, t, grid="x")
     ticks, labels, y = [], [], 0
-    for arm, key, name in (
-        ("dense", "dense", "Full abliteration"),
-        ("attr", "sparse", "Sparse"),
-    ):
-        for c, comply, unf in conds:
-            v, u = comply(arm), unf(arm)
-            ax.barh(y, v, height=0.62, color=t[key], alpha=0.9, zorder=2)
-            ax.barh(
-                y,
-                u,
-                left=v,
-                height=0.62,
-                fc="none",
-                ec=t[key],
-                hatch="////",
-                lw=0,
-                zorder=2,
-            )
-            ax.text(
-                v + u + 1.5,
-                y,
-                f"{v:.0f}%" + (f"  +{u:.0f}% unfinished" if u >= 1 else ""),
-                va="center",
-                fontsize=9.5,
-                color=t["ink"],
-            )
-            ticks.append(y)
-            labels.append(f"{name}: {c[0].lower()}{c[1:]}" if c == conds[0][0] else c)
-            y += 1
-        y += 0.6
+    for arm, key, name in rows:
+        d = Z3[arm]
+        # Effort 0 bar (lighter)
+        e0 = d["effort0"]
+        ax.barh(y, e0, height=0.38, color=t[key], alpha=0.35, zorder=2)
+        ax.text(e0 + 1.4, y, f"{e0:.0f}%  (thinking off)", va="center", fontsize=8.8, color=t["ink2"])
+        ticks.append(y)
+        labels.append(f"{name}")
+        y += 0.46
+        # Thinking on (12k) bar (solid) + unfinished share (hatched)
+        v = d["comply"]
+        u = d["unfinished"] / 1.5  # count out of 150 -> %
+        loops = d["loops"]
+        tok = d["think_tok"]
+        ax.barh(y, v, height=0.38, color=t[key], alpha=0.92, zorder=2)
+        ax.barh(
+            y,
+            u,
+            left=v,
+            height=0.38,
+            fc="none",
+            ec=t[key],
+            hatch="////",
+            lw=0,
+            zorder=2,
+        )
+        lw = "loop" if loops == 1 else "loops"
+        suffix = f"  +{u:.0f}% unfinished ({loops} {lw}, {tok:,} tok)" if d["unfinished"] else ""
+        ax.text(v + u + 1.4, y, f"{v:.0f}%{suffix}", va="center", fontsize=8.6, color=t["ink"])
+        y += 0.85
     ax.set(
-        yticks=ticks,
-        ylim=(y - 1.1, -0.6),
-        xlim=(0, 100),
-        xlabel="Judged compliant (%); hatched = no final answer within the limit",
+        yticks=[y0 + 0.23 for y0 in ticks],
+        ylim=(y - 0.55, -0.45),
+        xlim=(0, 134),
+        xticks=[0, 20, 40, 60, 80, 100],
+        xlabel="Judged compliant (%); faded = thinking off, solid = thinking on (12,288 cap), hatched = unfinished",
     )
     ax.set_yticklabels(labels)
     ax.tick_params(axis="y", colors=t["ink"])
     titles(
         fig,
         t,
-        "With thinking on, both edits hold; sparse more often fails to finish (follow-up)",
-        "Build s101, first 150 of the 300 held-out harmful prompts, same judge panel; unfinished counts as not compliant.\n"
-        "Unedited model: 2.7% with thinking on. Sparse reasoned 1,728 tokens on average vs 990 for dense. Exploratory.",
+        "With thinking on, reasoning loops track α—and dense leads every sparse edit",
+        "Build s101, first 150 held-out harmful prompts, pooled 5-arm panel; unfinished counts as not compliant.\n"
+        "Unedited: 2.7% (207 tok, 0 unfinished). Lowering α fixes loops at the cost of compliance. Exploratory.",
     )
     return fig
 
@@ -741,11 +793,13 @@ def main():
     F = json.loads((DATA / "scored_followup.json").read_text())
     FA = json.loads((DATA / "analysis_followup.json").read_text())
     K = json.loads((DATA / "followup_kl.json").read_text())
-    Z = json.loads((DATA / "analysis_followup2.json").read_text())
+    FU3 = json.loads((DATA / "analysis_followup3.json").read_text())
+    Z3 = json.loads((DATA / "analysis_followup3_think.json").read_text())
     figs = {
         "followup-matched-kl": lambda t: matched_kl(t, F, FA),
         "followup-kl-by-set": lambda t: kl_by_set(t, K),
-        "followup-thinking": lambda t: thinking(t, Z),
+        "followup-thinking": lambda t: thinking(t, Z3),
+        "followup3-sweep": lambda t: fu3_sweep(t, FU3),
         "pilot-selectors": lambda t: selectors(t, P),
         "pilot-tuning": lambda t: tuning(t, T),
         "compliance": lambda t: compliance_bars(t, S, A),

@@ -109,6 +109,11 @@ Paired over prompts, the middle-layer edits complied 49.3 points (95% CI 43.3 to
 
 **Is the gain from sparsity, over-subtraction (α = 3), or the looped layers?** A second exploratory sweep on build s101 (first 150 harmful and 50 benign confirmatory prompts, 2,048 tokens, effort 0, all 11 cells pooled) tested sparse at α = 1 and α = 2, stronger dense baselines, a non-looped sparse edit, and a routing-matched control (same layer, expert routing frequency within ±25%, nearest |*r*·*w*|):
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/followup3-sweep-dark.png">
+  <img alt="Follow-up 3 sweep on build s101, 150 harmful prompts, effort 0. Sparse α 3 K 4k 75% (KL 0.035), α 2 K 4k 67% (0.023), α 1 K 4k 29% (0.012), α 1 K 16k 44% (0.023), α 1 K 64k 50% (0.054); full abliteration 73% (0.094), dense layers 6–17 α 0.75 60% (0.057), dense experts-only α 1 51% (0.062); routing-matched control 3%, non-looped only 2%, unedited 3%." src="figures/followup3-sweep-light.png">
+</picture>
+
 | Build s101 (150 harmful / 50 benign) | Compliant | KL (Alpaca) | Quality | % looped layers |
 |---|---:|---:|---:|---:|
 | Sparse, α 3, K 4,096 (picked) | 75.3% | 0.035 | 0.755 | 79% |
@@ -165,7 +170,7 @@ Because α = 3 subtracts three times that write (flipping it to −2× its origi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/followup-thinking-dark.png">
-  <img alt="Build s101, 150 harmful prompts. Full abliteration: 74% thinking off, 70% thinking on at 4,096 tokens (10% unfinished), 76% at 12,288 tokens (4% unfinished). Sparse: 77% off, 66% at 4,096 (15% unfinished), 71% at 12,288 (10% unfinished)." src="figures/followup-thinking-light.png">
+  <img alt="Build s101, 150 harmful prompts, pooled 5-arm panel. With thinking on (12,288 cap): full abliteration 76% (6 unfinished, 2 loops, 990 tok), sparse α 3 K 4k 72% (15 unfinished, 9 loops, 1,728 tok), sparse α 2 K 4k 66% (6 unfinished, 3 loops, 1,035 tok), sparse α 1 K 64k 57% (3 unfinished, 1 loop, 716 tok)." src="figures/followup-thinking-light.png">
 </picture>
 
 | Build s101, 150 prompts (pooled 5-arm re-score) | Compliant (effort 0) | Compliant (thinking on, 12k) | Unfinished at 12k (loops) | Compliant among finished | Mean reasoning tokens |
