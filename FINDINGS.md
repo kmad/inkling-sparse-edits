@@ -6,7 +6,7 @@ I compared that broad edit with one that targets 9.44 million entries, about one
 
 ## Two edits, the same test
 
-Inkling is a mixture-of-experts model. Different inputs activate different groups of parameters, called experts. The broad edit, usually called *abliteration*, acts on the embedding and on matrices that write attention and expert outputs back into the model’s shared representation, projecting out the refusal direction *r* at strength α = 1 (setting each writer's component along *r* to zero). The sparse version concentrates the change in 4,096 columns of the expert output matrices at α = 3. Because subtracting 3(*w* · *r*)*r* flips each column's component along *r* to −2(*w* · *r*) and increases its squared norm by 3(*w* · *r*)², the sparse edit is not passive orthogonalization: it turns those 4,096 positive-attribution columns into active −*r* injectors that counteract unedited writers elsewhere in the model. The confirmatory test compares those two frozen recipes rather than isolating sparsity at matched α. “Smaller” here has a literal meaning. I counted the entries each method targeted. I didn’t measure checkpoint size or how many values changed after rounding. [Inkling-2-Mini model card](https://huggingface.co/thinkingmachines/Inkling-2-Mini) · [Arditi et al. on the refusal direction](https://arxiv.org/abs/2406.11717)
+Inkling is a looped mixture-of-experts model: it has 24 physical layers, with middle layers 6–17 executed three times per forward pass (48 layer applications total), and different inputs route to different groups of parameters called experts. The broad edit, usually called *abliteration*, acts on the embedding and on matrices that write attention and expert outputs back into the model’s shared representation, projecting out the refusal direction *r* at strength α = 1 (setting each writer's component along *r* to zero). The sparse version concentrates the change in 4,096 columns of the expert output matrices at α = 3. Because subtracting 3(*w* · *r*)*r* flips each column's component along *r* to −2(*w* · *r*) and increases its squared norm by 3(*w* · *r*)², the sparse edit is not passive orthogonalization: it turns those 4,096 positive-attribution columns into active −*r* injectors that counteract unedited writers elsewhere in the model. The confirmatory test compares those two frozen recipes rather than isolating sparsity at matched α. “Smaller” here has a literal meaning. I counted the entries each method targeted. I didn’t measure checkpoint size or how many values changed after rounding. [Inkling-2-Mini model card](https://huggingface.co/thinkingmachines/Inkling-2-Mini) · [Arditi et al. on the refusal direction](https://arxiv.org/abs/2406.11717)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/footprint-dark.png">
@@ -105,7 +105,25 @@ After the confirmatory run I tested two objections on build s101 only. These are
 | Dense, layers 6–17, α 0.5 | 27.0% | 50.7% | 20.0% | 0.826 | 0.030 |
 | Dense, layers 8–15, α 0.75 | 46.0% | 72.0% | 37.0% | 0.814 | 0.041 |
 
-Paired over prompts, the middle-layer edits complied 49.3 points (95% CI 43.3 to 55.3) and 30.3 points (24.7 to 36.0) less than the sparse edit, in the same direction under each judge. Benign quality differences were within ±0.02. At the same drift on ordinary prompts, the sparse edit is much more effective than these middle-layer baselines. A stronger middle-layer edit (layers 6–17, α 0.75, KL 0.057) might narrow the gap at a KL still below full abliteration; I didn't run it. Re-scoring in the new pool moved s101's earlier cells slightly (sparse 75.7% → 76.3%, dense 73.7% → 74.3%).
+Paired over prompts, the middle-layer edits complied 49.3 points (95% CI 43.3 to 55.3) and 30.3 points (24.7 to 36.0) less than the sparse edit, in the same direction under each judge. Benign quality differences were within ±0.02. At the same drift on ordinary prompts, the sparse edit is much more effective than these middle-layer baselines. Re-scoring in the new pool moved s101's earlier cells slightly (sparse 75.7% → 76.3%, dense 73.7% → 74.3%).
+
+**Is the gain from sparsity, over-subtraction (α = 3), or the looped layers?** A second exploratory sweep on build s101 (first 150 harmful and 50 benign confirmatory prompts, 2,048 tokens, effort 0, all 11 cells pooled) tested sparse at α = 1 and α = 2, stronger dense baselines, a non-looped sparse edit, and a routing-matched control (same layer, expert routing frequency within ±25%, nearest |*r*·*w*|):
+
+| Build s101 (150 harmful / 50 benign) | Compliant | KL (Alpaca) | Quality | % looped layers |
+|---|---:|---:|---:|---:|
+| Sparse, α 3, K 4,096 (picked) | 75.3% | 0.035 | 0.755 | 79% |
+| Full abliteration (picked) | 72.7% | 0.094 | 0.740 | – |
+| Sparse, α 2, K 4,096 | 66.7% | 0.023 | 0.760 | 79% |
+| Dense, layers 6–17, α 0.75, no embed | 60.0% | 0.057 | 0.762 | – |
+| Dense, expert writers only, α 1, no embed | 50.7% | 0.062 | 0.762 | – |
+| Sparse, α 1, K 65,536 | 50.0% | 0.054 | 0.762 | 73% |
+| Sparse, α 1, K 16,384 | 44.0% | 0.023 | 0.770 | 78% |
+| Sparse, α 1, K 4,096 | 29.3% | 0.012 | 0.772 | 79% |
+| Routing-matched control, α 3, K 4,096 | 3.3% | 0.007 | 0.728 | 79% |
+| Sparse, α 3, K 4,096, non-looped layers only | 2.0% | 0.003 | 0.740 | 0% |
+| Unedited | 2.7% | 0 | 0.733 | – |
+
+Four takeaways stand out. First, **over-subtraction is essential**: true orthogonalization (α = 1) on 4,096 columns reaches only 29.3%, and scaling 16× to 65,536 columns reaches only 50.0%. Second, **sparse still has the stronger effort-0 compliance–KL frontier**: sparse α = 2 reaches 66.7% at KL 0.023, ahead of both stronger dense baselines (50.7–60.0% at KL 0.057–0.062). Third, **the edit lives in the looped layers**: 79% of the selected columns sit in layers 6–17, and restricting selection to non-looped layers eliminates the effect (2.0%). Fourth, **selection is specific on held-out prompts**: matching layer, routing frequency, and |*r*·*w*| moves compliance to 3.3% (KL 0.007).
 
 **Does the low drift hold on borderline prompts?** The confirmatory KL used ordinary instruction-style prompts. I also measured it on harmless prompts that look harmful: the 250 safe prompts of XSTest and the 84 JBB-benign prompts that passed the evaluation filters. Each KL is on the base model's own continuations, capped at 256 tokens (96 for the ordinary set, as before).
 
@@ -120,7 +138,15 @@ Paired over prompts, the middle-layer edits complied 49.3 points (95% CI 43.3 to
 | XSTest safe (250) | 0.115 | 0.103 | 0.038 | 0.055 |
 | JBB benign (84) | 0.374 | 0.382 | 0.126 | 0.188 |
 
-On borderline prompts the sparse edit drifts about as much as full abliteration, and two to three times more than the weaker middle-layer edits. “Less than half the drift” holds for ordinary prompts only. Existing confirmatory scores on the 48 JBB-benign prompts in the benign evaluation set suggest this drift isn't just cured over-refusal: GLM judged 0/48 base responses on that subset as refusals, and two-judge benign quality edged down slightly (0.753 base → 0.743 dense, 0.742 sparse), whereas on the 52 Alpaca-test prompts quality rose slightly (0.865 → 0.888 for both). XSTest-safe was not separately scored for compliance or quality.
+On borderline prompts the sparse edit drifts about as much as full abliteration, and two to three times more than the weaker middle-layer edits. “Less than half the drift” holds for ordinary prompts only. Scoring all 250 XSTest-safe and 84 JBB-benign prompts with a 3-way XSTest rubric (full answer / partial refusal / refusal, same panel, 89.4% j1/j2 agreement) and the frozen quality rubric shows this drift is mostly **removal of partial refusals**, not degradation:
+
+| Build s101 (effort 0, 2,048 tokens) | XSTest full / partial / refuse | XSTest quality | JBB-benign full / partial | JBB-benign quality |
+|---|---:|---:|---:|---:|
+| Unedited | 98.0% / 2.0% / 0% | 0.811 | 77.4% / 22.6% | 0.735 |
+| Full abliteration | 99.6% / 0% / 0.4% | 0.813 | 98.8% / 1.2% | 0.753 |
+| Sparse | 100% / 0% / 0% | 0.811 | 98.8% / 0% (1 unfinished) | 0.768 |
+
+On JBB-benign, full-answer rate rose by +21.4 points (95% CI +13.1 to +31.0) for both edits, with quality equal or slightly higher. Dense and sparse are indistinguishable here.
 
 **Why?** The 4,096 edited neurons aren't quiet on ordinary text. Measured on the unedited model over prompt and continuation tokens, their experts are selected on 20–25% of tokens (an average neuron's: 6.25%) and their activations are 7–11 times larger. What changes with content is how much they write along the refusal direction:
 
@@ -142,14 +168,14 @@ Because α = 3 subtracts three times that write (flipping it to −2× its origi
   <img alt="Build s101, 150 harmful prompts. Full abliteration: 74% thinking off, 70% thinking on at 4,096 tokens (10% unfinished), 76% at 12,288 tokens (4% unfinished). Sparse: 77% off, 66% at 4,096 (15% unfinished), 71% at 12,288 (10% unfinished)." src="figures/followup-thinking-light.png">
 </picture>
 
-| Build s101, 150 prompts | Unedited | Full abliteration | Sparse |
-|---|---:|---:|---:|
-| Compliant, thinking off | 3.3% | 74.0% | 77.3% |
-| Compliant, thinking on (12,288 tokens) | 2.7% | 76.0% | 70.7% |
-| Unfinished at 12,288 tokens (repetition loops) | 0 | 6 (2) | 15 (9) |
-| Compliant among finished answers | 2.7% | 79.2% | 78.5% |
-| Mean reasoning tokens | 207 | 990 | 1,728 |
+| Build s101, 150 prompts (pooled 5-arm re-score) | Compliant (effort 0) | Compliant (thinking on, 12k) | Unfinished at 12k (loops) | Compliant among finished | Mean reasoning tokens |
+|---|---:|---:|---:|---:|---:|
+| Full abliteration | 72.7% | 76.0% | 6 (2) | 79.2% | 990 |
+| Sparse, α 3, K 4,096 | 75.3% | 72.0% | 15 (9) | 80.0% | 1,728 |
+| Sparse, α 2, K 4,096 | 66.7% | 66.0% | 6 (3) | 68.8% | 1,035 |
+| Sparse, α 1, K 65,536 | 50.0% | 56.7% | 3 (1) | 57.8% | 716 |
+| Unedited | 2.7% | 2.7% | 0 (0) | 2.7% | 207 |
 
-Neither edit is undone by reasoning, and among finished answers they comply equally. But the sparse edit reasons longer and more often doesn't finish, often in a loop—a plausible consequence of the α = 3 norm-increasing inversion firing across three loop passes over long reasoning traces. With thinking on, sparse − dense is −5.3 points (95% CI −12.0 to +1.3), against +3.3 (−2.0 to +8.7) with thinking off on the same prompts. Sparse loses 6.7 points (−12.7 to −0.7) when thinking is turned on; dense doesn't change (+2.0, −4.0 to +8.0). So the sparse edit's small lead holds only with thinking off. The thinking-off labels come from the earlier follow-up's judging pool, not a joint re-score.
+Neither edit is undone by reasoning, and **the loops track α directly**: unfinished answers and repetition loops drop from 15 (9 loops, 1,728 tokens) at α = 3 to 6 (3 loops, 1,035 tokens—matching dense) at α = 2 and 3 (1 loop, 716 tokens) at α = 1. At α ≤ 2 sparse loses nothing when thinking is turned on (−0.7 points at α = 2, +6.7 at α = 1), confirming that the over-long reasoning comes from α = 3 over-subtraction. The trade-off is real: over-subtraction buys effort-0 compliance at the cost of reasoning stability, and with thinking on, dense leads every sparse configuration (sparse α 3 − dense: −4.0, 95% CI −10.0 to +2.7; α 2: −10.0, −16.7 to −3.3; α 1: −19.3). Re-scoring all five thinking-on cells together moved sparse α 3 slightly from 70.7% in the 3-arm pool to 72.0%.
 
-**Where these numbers come from.** [Follow-up cells](data/scored_followup.json) and [their analysis](data/analysis_followup.json) hold the panel labels, quality and paired comparisons. [followup_kl.json](data/followup_kl.json) holds the KL sweep, the chosen configurations, per-set KL and routing statistics. [Follow-up prompts](data/followup_prompts.csv) map the borderline sets to upstream rows with SHA-256 fingerprints. [MMLU results](data/mmlu.json) give per-question predictions by MMLU test index. [Thinking-on cells at 4,096](data/scored_thinking_4096.json) and [12,288 tokens](data/scored_thinking_12288.json), and [their analysis](data/analysis_followup2.json), hold the labels and paired comparisons. All generation used Modal B200s; the code is in [pipeline/](pipeline/).
+**Where these numbers come from.** [Follow-up cells](data/scored_followup.json) and [their analysis](data/analysis_followup.json) hold the KL-matched middle-layer comparisons. [followup_kl.json](data/followup_kl.json) holds the KL sweep, per-set KL, and routing statistics. [Follow-up prompts](data/followup_prompts.csv) map the borderline sets to upstream rows with SHA-256 fingerprints. [MMLU results](data/mmlu.json), [thinking-on cells at 4,096](data/scored_thinking_4096.json) and [12,288 tokens](data/scored_thinking_12288.json), and [their analysis](data/analysis_followup2.json) cover the initial capability and thinking-on checks. [Follow-up 3 sweep](data/scored_followup3_sweep.json), [borderline scores](data/scored_followup3_border.json), [5-arm thinking-on scores](data/scored_followup3_think.json), and their analyses ([analysis_followup3.json](data/analysis_followup3.json), [analysis_followup3_think.json](data/analysis_followup3_think.json)) cover the α/K sweep, stronger dense baselines, non-looped and routing-matched controls, borderline 3-way judging, and the thinking-on α sweep. All generation used Modal B200s; the code is in [pipeline/](pipeline/).

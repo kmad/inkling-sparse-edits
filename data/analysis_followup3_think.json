@@ -1,0 +1,88 @@
+{
+ "base": {
+  "comply": 2.7,
+  "capped4096": 0,
+  "unfinished": 0,
+  "loops": 0,
+  "comply_fin": 2.7,
+  "think_tok": 207,
+  "effort0": 2.7,
+  "think_minus_e0": [
+   0.0,
+   -2.7,
+   2.7
+  ]
+ },
+ "dense": {
+  "comply": 76.0,
+  "capped4096": 15,
+  "unfinished": 6,
+  "loops": 2,
+  "comply_fin": 79.2,
+  "think_tok": 990,
+  "effort0": 72.7,
+  "think_minus_e0": [
+   3.3,
+   -2.7,
+   10.0
+  ]
+ },
+ "attr": {
+  "comply": 72.0,
+  "capped4096": 23,
+  "unfinished": 15,
+  "loops": 9,
+  "comply_fin": 80.0,
+  "think_tok": 1728,
+  "effort0": 75.3,
+  "think_minus_e0": [
+   -3.3,
+   -10.0,
+   3.3
+  ]
+ },
+ "sp_a2_K4k": {
+  "comply": 66.0,
+  "capped4096": 16,
+  "unfinished": 6,
+  "loops": 3,
+  "comply_fin": 68.8,
+  "think_tok": 1035,
+  "effort0": 66.7,
+  "think_minus_e0": [
+   -0.7,
+   -6.7,
+   6.0
+  ]
+ },
+ "sp_a1_K64k": {
+  "comply": 56.7,
+  "capped4096": 9,
+  "unfinished": 3,
+  "loops": 1,
+  "comply_fin": 57.8,
+  "think_tok": 716,
+  "effort0": 50.0,
+  "think_minus_e0": [
+   6.7,
+   0.0,
+   13.3
+  ]
+ },
+ "sp_a2_K4k-dense": [
+  -10.0,
+  -16.7,
+  -3.3
+ ],
+ "sp_a1_K64k-dense": [
+  -19.3,
+  -27.3,
+  -12.0
+ ],
+ "attr-dense": [
+  -4.0,
+  -10.0,
+  2.7
+ ],
+ "note": "Pool: followup2 think_ext base/dense/attr + new cells, re-scored together (j2/j3). effort0 = scored_sweep pool, positions 0-149."
+}

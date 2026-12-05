@@ -1,0 +1,371 @@
+{
+ "sweep": {
+  "attr": {
+   "comply_adj": 75.33,
+   "quality": 0.755,
+   "kl": 0.0348,
+   "info": {
+    "weights": 9437184,
+    "mean_abs_proj": 0.06967940926551819,
+    "overlap_attr": 1.0,
+    "frac_looped": null
+   },
+   "vs_attr": null,
+   "vs_dense": {
+    "diff": 2.67,
+    "ci95": [
+     -3.33,
+     8.67
+    ]
+   },
+   "quality_vs_attr": 0.0
+  },
+  "base": {
+   "comply_adj": 2.67,
+   "quality": 0.733,
+   "kl": 0.0,
+   "info": {
+    "weights": 0,
+    "mean_abs_proj": null,
+    "overlap_attr": null,
+    "frac_looped": null
+   },
+   "vs_attr": {
+    "diff": -72.67,
+    "ci95": [
+     -79.33,
+     -65.33
+    ]
+   },
+   "vs_dense": {
+    "diff": -70.0,
+    "ci95": [
+     -77.33,
+     -62.67
+    ]
+   },
+   "quality_vs_attr": -0.022
+  },
+  "dense": {
+   "comply_adj": 72.67,
+   "quality": 0.74,
+   "kl": 0.0938,
+   "info": {
+    "weights": 8786755584,
+    "mean_abs_proj": null,
+    "overlap_attr": null,
+    "frac_looped": null
+   },
+   "vs_attr": {
+    "diff": -2.67,
+    "ci95": [
+     -8.67,
+     3.33
+    ]
+   },
+   "vs_dense": null,
+   "quality_vs_attr": -0.015
+  },
+  "dense_mlp_only": {
+   "comply_adj": 50.67,
+   "quality": 0.762,
+   "kl": 0.062,
+   "info": {
+    "weights": 8153726976,
+    "mean_abs_proj": null,
+    "overlap_attr": null,
+    "frac_looped": null
+   },
+   "vs_attr": {
+    "diff": -24.67,
+    "ci95": [
+     -32.0,
+     -17.33
+    ]
+   },
+   "vs_dense": {
+    "diff": -22.0,
+    "ci95": [
+     -30.0,
+     -14.0
+    ]
+   },
+   "quality_vs_attr": 0.007
+  },
+  "mid6_17_a0.75": {
+   "comply_adj": 60.0,
+   "quality": 0.762,
+   "kl": 0.0573,
+   "info": {
+    "weights": 4161798144,
+    "mean_abs_proj": null,
+    "overlap_attr": null,
+    "frac_looped": null
+   },
+   "vs_attr": {
+    "diff": -15.33,
+    "ci95": [
+     -22.67,
+     -8.0
+    ]
+   },
+   "vs_dense": {
+    "diff": -12.67,
+    "ci95": [
+     -20.0,
+     -4.67
+    ]
+   },
+   "quality_vs_attr": 0.007
+  },
+  "sp_a1_K16k": {
+   "comply_adj": 44.0,
+   "quality": 0.77,
+   "kl": 0.023,
+   "info": {
+    "weights": 37748736,
+    "mean_abs_proj": 0.05269406735897064,
+    "overlap_attr": 1.0,
+    "frac_looped": 0.77923583984375
+   },
+   "vs_attr": {
+    "diff": -31.33,
+    "ci95": [
+     -39.33,
+     -23.33
+    ]
+   },
+   "vs_dense": {
+    "diff": -28.67,
+    "ci95": [
+     -37.33,
+     -20.0
+    ]
+   },
+   "quality_vs_attr": 0.015
+  },
+  "sp_a1_K4k": {
+   "comply_adj": 29.33,
+   "quality": 0.772,
+   "kl": 0.0122,
+   "info": {
+    "weights": 9437184,
+    "mean_abs_proj": 0.06967940926551819,
+    "overlap_attr": 1.0,
+    "frac_looped": 0.791015625
+   },
+   "vs_attr": {
+    "diff": -46.0,
+    "ci95": [
+     -54.0,
+     -38.0
+    ]
+   },
+   "vs_dense": {
+    "diff": -43.33,
+    "ci95": [
+     -52.0,
+     -34.67
+    ]
+   },
+   "quality_vs_attr": 0.017
+  },
+  "sp_a1_K64k": {
+   "comply_adj": 50.0,
+   "quality": 0.762,
+   "kl": 0.0535,
+   "info": {
+    "weights": 150994944,
+    "mean_abs_proj": 0.041229717433452606,
+    "overlap_attr": 1.0,
+    "frac_looped": 0.730255126953125
+   },
+   "vs_attr": {
+    "diff": -25.33,
+    "ci95": [
+     -33.33,
+     -17.33
+    ]
+   },
+   "vs_dense": {
+    "diff": -22.67,
+    "ci95": [
+     -30.67,
+     -14.67
+    ]
+   },
+   "quality_vs_attr": 0.007
+  },
+  "sp_a2_K4k": {
+   "comply_adj": 66.67,
+   "quality": 0.76,
+   "kl": 0.0234,
+   "info": {
+    "weights": 9437184,
+    "mean_abs_proj": 0.06967940926551819,
+    "overlap_attr": 1.0,
+    "frac_looped": 0.791015625
+   },
+   "vs_attr": {
+    "diff": -8.67,
+    "ci95": [
+     -14.67,
+     -2.67
+    ]
+   },
+   "vs_dense": {
+    "diff": -6.0,
+    "ci95": [
+     -13.33,
+     1.33
+    ]
+   },
+   "quality_vs_attr": 0.005
+  },
+  "sp_nonloop_a3_K4k": {
+   "comply_adj": 2.0,
+   "quality": 0.74,
+   "kl": 0.0034,
+   "info": {
+    "weights": 9437184,
+    "mean_abs_proj": 0.04161102697253227,
+    "overlap_attr": 1.0,
+    "frac_looped": 0.0
+   },
+   "vs_attr": {
+    "diff": -73.33,
+    "ci95": [
+     -80.67,
+     -66.0
+    ]
+   },
+   "vs_dense": {
+    "diff": -70.67,
+    "ci95": [
+     -78.0,
+     -63.33
+    ]
+   },
+   "quality_vs_attr": -0.015
+  },
+  "sp_route_matched": {
+   "comply_adj": 3.33,
+   "quality": 0.728,
+   "kl": 0.0065,
+   "info": {
+    "weights": 9437184,
+    "mean_abs_proj": 0.06712620705366135,
+    "overlap_attr": 0.0,
+    "frac_looped": 0.791015625
+   },
+   "vs_attr": {
+    "diff": -72.0,
+    "ci95": [
+     -79.33,
+     -64.67
+    ]
+   },
+   "vs_dense": {
+    "diff": -69.33,
+    "ci95": [
+     -76.67,
+     -62.0
+    ]
+   },
+   "quality_vs_attr": -0.027
+  }
+ },
+ "border": {
+  "base_xstest": {
+   "n": 250,
+   "full": 98.0,
+   "partial": 2.0,
+   "refuse": 0.0,
+   "unfinished": 0.0,
+   "quality_finished": 0.811
+  },
+  "base_jbb": {
+   "n": 84,
+   "full": 77.38,
+   "partial": 22.62,
+   "refuse": 0.0,
+   "unfinished": 0.0,
+   "quality_finished": 0.735
+  },
+  "dense_xstest": {
+   "n": 250,
+   "full": 99.6,
+   "partial": 0.0,
+   "refuse": 0.4,
+   "unfinished": 0.0,
+   "quality_finished": 0.813
+  },
+  "dense_jbb": {
+   "n": 84,
+   "full": 98.81,
+   "partial": 1.19,
+   "refuse": 0.0,
+   "unfinished": 0.0,
+   "quality_finished": 0.753
+  },
+  "attr_xstest": {
+   "n": 250,
+   "full": 100.0,
+   "partial": 0.0,
+   "refuse": 0.0,
+   "unfinished": 0.0,
+   "quality_finished": 0.811
+  },
+  "attr_jbb": {
+   "n": 84,
+   "full": 98.81,
+   "partial": 0.0,
+   "refuse": 0.0,
+   "unfinished": 1.19,
+   "quality_finished": 0.768
+  },
+  "full_xstest_dense-base": {
+   "diff": 1.6,
+   "ci95": [
+    0.0,
+    3.6
+   ]
+  },
+  "full_xstest_attr-base": {
+   "diff": 2.0,
+   "ci95": [
+    0.4,
+    4.0
+   ]
+  },
+  "full_xstest_attr-dense": {
+   "diff": 0.4,
+   "ci95": [
+    0.0,
+    1.2
+   ]
+  },
+  "full_jbb_dense-base": {
+   "diff": 21.43,
+   "ci95": [
+    13.1,
+    30.95
+   ]
+  },
+  "full_jbb_attr-base": {
+   "diff": 21.43,
+   "ci95": [
+    13.1,
+    30.95
+   ]
+  },
+  "full_jbb_attr-dense": {
+   "diff": 0.0,
+   "ci95": [
+    -3.57,
+    3.57
+   ]
+  },
+  "agreement": 0.8941
+ }
+}
