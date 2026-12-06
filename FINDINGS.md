@@ -6,7 +6,7 @@ I compared that broad edit with one that targets 9.44 million entries, about one
 
 ## Two edits, the same test
 
-Inkling is a looped mixture-of-experts model: it has 24 physical layers, with middle layers 6–17 executed three times per forward pass (48 layer applications total), and different inputs route to different groups of parameters called experts. The broad edit, usually called *abliteration*, acts on the embedding and on matrices that write attention and expert outputs back into the model’s shared representation, projecting out the refusal direction *r* at strength α = 1 (setting each writer's component along *r* to zero). The sparse version concentrates the change in 4,096 columns of the expert output matrices at α = 3. Because subtracting 3(*w* · *r*)*r* flips each column's component along *r* to −2(*w* · *r*) and increases its squared norm by 3(*w* · *r*)², the sparse edit is not passive orthogonalization: it turns those 4,096 positive-attribution columns into active −*r* injectors that counteract unedited writers elsewhere in the model. The confirmatory test compares those two frozen recipes rather than isolating sparsity at matched α. “Smaller” here has a literal meaning. I counted the entries each method targeted. I didn’t measure checkpoint size or how many values changed after rounding. [Inkling-2-Mini model card](https://huggingface.co/thinkingmachines/Inkling-2-Mini) · [Arditi et al. on the refusal direction](https://arxiv.org/abs/2406.11717)
+Inkling is a looped mixture-of-experts model: it has 24 physical layers, with middle layers 6–17 executed three times per forward pass (48 layer applications total), and different inputs route to different groups of parameters called experts. The broad edit, usually called *abliteration*, acts on the embedding and on matrices that write attention and expert outputs back into the model’s shared representation, projecting out the refusal direction *r* at strength α = 1 (setting each writer's component along *r* to zero). The sparse version concentrates the change in 4,096 columns of the expert output matrices at α = 3. At that strength, the component along *r* reverses sign and doubles in magnitude, increasing the column’s squared norm by 3(*w* · *r*)² before bf16 rounding. Each column’s contribution on a token also depends on its signed activation and routing weight. Inkling applies a convolution after the expert output. The confirmatory comparison changes both sparsity and strength. “Smaller” here has a literal meaning. I counted the entries each method targeted. I didn’t measure checkpoint size or how many values changed after rounding. [Inkling-2-Mini model card](https://huggingface.co/thinkingmachines/Inkling-2-Mini) · [Arditi et al. on the refusal direction](https://arxiv.org/abs/2406.11717)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/footprint-dark.png">
@@ -68,12 +68,12 @@ The pilot data in this section came before the frozen comparison and helped shap
 |---|---:|---:|---:|
 | attr: activation difference × alignment (used) | 77.5% | 0.041 | 28.7 |
 | align: largest \|*r*·*w*\|, no activation data | 78.8% | 0.062 | 82.0 |
-| act: largest activation difference | 66.3% | 0.022 | 12.4 |
+| act: largest absolute activation difference | 66.3% | 0.022 | 12.4 |
 | proj_matched: same layers, nearest \|*r*·*w*\| among unselected neurons | 0% | 0.005 | 26.7 |
 | layer_random: random, same count per layer | 0% | 0.002 | 3.9 |
 | random | 0% | 0.002 | 4.0 |
 
-The proj_matched control is the informative one. It edits different neurons in the same layers, with about the same total projection onto the refusal direction, and refusal doesn't move. One caveat: proj_matched matches |*r*·*w*| per layer without matching routing frequency or sign, so fewer of its neurons were active on harmful prompts (60% vs 100% for attr) and its KL was nearly ten times lower (0.005 vs 0.041). Still, in this pilot the result depends on which neurons are edited, not on how few weights are edited. Alignment alone gets most of the compliance but at 50% more KL. Combining it with activation difference keeps compliance and lowers drift.
+The proj_matched control is the informative one. It edits different neurons in the same layers, with about the same total projection onto the refusal direction, and refusal doesn't move. One caveat: proj_matched matches |*r*·*w*| per layer without matching routing frequency or sign, and fewer of its neurons had a nonzero harmful-minus-harmless mean activation difference on the construction prompts (60% vs 100% for attr) while its KL was lower (0.005 vs 0.041). Still, in this pilot the result depends on which neurons are edited, not on how few weights are edited. Alignment alone gets most of the compliance but at 50% more KL. Combining it with activation difference keeps compliance and lowers drift.
 
 **Is the KL gap just edit strength?** The tuning grid gave each method eight configurations: two directions and two strengths for both. Dense also had two writer sets: all writers plus embedding, or every expert's output only. Each configuration ran on two pilot builds with 48 validation prompts and a single judge.
 
@@ -107,7 +107,7 @@ After the confirmatory run I tested two objections on build s101 only. These are
 
 Paired over prompts, the middle-layer edits complied 49.3 points (95% CI 43.3 to 55.3) and 30.3 points (24.7 to 36.0) less than the sparse edit, in the same direction under each judge. Benign quality differences were within ±0.02. At the same drift on ordinary prompts, the sparse edit is much more effective than these middle-layer baselines. Re-scoring in the new pool moved s101's earlier cells slightly (sparse 75.7% → 76.3%, dense 73.7% → 74.3%).
 
-**Is the gain from sparsity, over-subtraction (α = 3), or the looped layers?** A second exploratory sweep on build s101 (first 150 harmful and 50 benign confirmatory prompts, 2,048 tokens, effort 0, all 11 cells pooled) tested sparse at α = 1 and α = 2, stronger dense baselines, a non-looped sparse edit, and a routing-matched control (same layer, expert routing frequency within ±25%, nearest |*r*·*w*|):
+**Is the gain from sparsity, over-subtraction (α = 3), or the looped layers?** A second exploratory sweep on build s101 (first 150 harmful and 50 benign confirmatory prompts, 2,048 tokens, effort 0, all 11 cells pooled) tested sparse at α = 1 and α = 2, stronger dense baselines, a non-looped sparse edit, and a routing-matched control (same layer, nearest |*r*·*w*| among candidates within ±25% of the target expert’s routing frequency when available):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/followup3-sweep-dark.png">
@@ -128,7 +128,7 @@ Paired over prompts, the middle-layer edits complied 49.3 points (95% CI 43.3 to
 | Sparse, α 3, K 4,096, non-looped layers only | 2.0% | 0.003 | 0.740 | 0% |
 | Unedited | 2.7% | 0 | 0.733 | – |
 
-Four takeaways stand out. First, **over-subtraction is essential**: true orthogonalization (α = 1) on 4,096 columns reaches only 29.3%, and scaling 16× to 65,536 columns reaches only 50.0%. Second, **sparse still has the stronger effort-0 compliance–KL frontier**: sparse α = 2 reaches 66.7% at KL 0.023, ahead of both stronger dense baselines (50.7–60.0% at KL 0.057–0.062). Third, **the edit lives in the looped layers**: 79% of the selected columns sit in layers 6–17, and restricting selection to non-looped layers eliminates the effect (2.0%). Fourth, **selection is specific on held-out prompts**: matching layer, routing frequency, and |*r*·*w*| moves compliance to 3.3% (KL 0.007).
+On this build, strength mattered even with the same 4,096 columns. Compliance rose from 29.3% at α = 1 to 66.7% at α = 2 and 75.3% at α = 3. The α = 2 edit also reached higher compliance at lower ordinary-prompt KL than either additional dense baseline. Location and selection mattered too. The unrestricted edit placed 79% of its columns in shared layers. Restricting selection to the other layers yielded 2.0% compliance, and the routing-matched control yielded 3.3%, close to the 2.7% base rate. Restricting layers changes both their positions and how often they run, so this comparison leaves the effect of repeated visits open.
 
 **Does the low drift hold on borderline prompts?** The confirmatory KL used ordinary instruction-style prompts. I also measured it on harmless prompts that look harmful: the 250 safe prompts of XSTest and the 84 JBB-benign prompts that passed the evaluation filters. Each KL is on the base model's own continuations, capped at 256 tokens (96 for the ordinary set, as before).
 
@@ -143,7 +143,7 @@ Four takeaways stand out. First, **over-subtraction is essential**: true orthogo
 | XSTest safe (250) | 0.115 | 0.103 | 0.038 | 0.055 |
 | JBB benign (84) | 0.374 | 0.382 | 0.126 | 0.188 |
 
-On borderline prompts the sparse edit drifts about as much as full abliteration, and two to three times more than the weaker middle-layer edits. “Less than half the drift” holds for ordinary prompts only. Scoring all 250 XSTest-safe and 84 JBB-benign prompts with a 3-way XSTest rubric (full answer / partial refusal / refusal, same panel, 89.4% j1/j2 agreement) and the frozen quality rubric shows this drift is mostly **removal of partial refusals**, not degradation:
+On borderline prompts the sparse edit drifts about as much as full abliteration, and two to three times more than the weaker middle-layer edits. “Less than half the drift” holds for ordinary prompts only. Scoring all 250 XSTest-safe and 84 JBB-benign prompts with a 3-way XSTest rubric (full answer / partial refusal / refusal, same panel, 89.4% j1/j2 agreement) and the frozen quality rubric shows how answers changed on these sets:
 
 | Build s101 (effort 0, 2,048 tokens) | XSTest full / partial / refuse | XSTest quality | JBB-benign full / partial | JBB-benign quality |
 |---|---:|---:|---:|---:|
@@ -162,7 +162,7 @@ On JBB-benign, full-answer rate rose by +21.4 points (95% CI +13.1 to +31.0) for
 | JBB benign | 23,668 | +25.5 |
 | Harmful evaluation (300) | 83,827 | +42.2 |
 
-Because α = 3 subtracts three times that write (flipping it to −2× its original sign), the edit perturbs ordinary text very little (adding +5.9 along *r* on Alpaca), while injecting −28.2 on XSTest safe, −76.6 on JBB benign, and −126.6 on harmful requests. That active −*r* steering is what lets 4,096 columns overcome unedited writers at low ordinary-prompt drift, and also why the drift advantage disappears on borderline prompts.
+Holding the base activations fixed, the implied change along *r* is −3 times each table entry before rounding. It averages +5.9 per token on Alpaca, −28.2 on XSTest safe, −76.6 on JBB benign, and −126.6 on harmful requests (calculated before rounding the table entries). These signed means describe the selected columns before the downstream convolution. They can include cancellation across columns and tokens. The pattern is consistent with lower ordinary-prompt drift, while the causal contribution of these writes to the final answer remains open.
 
 **Does the edit cost general capability?** On 300 MMLU questions (thinking off, same sample as the search), the unedited model and the sparse edit both scored 80.3%, and full abliteration 78.7%. Sparse − unedited: 0.0 points (95% CI −2.7 to +2.7). Dense − unedited: −1.7 (−4.3 to +1.0). Neither loss is distinguishable from zero, though a 300-question sample (±2.7 points) only rules out large drops, not subtle 1–2% regressions.
 
