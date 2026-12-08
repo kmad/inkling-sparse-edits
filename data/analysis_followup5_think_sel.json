@@ -1,0 +1,65 @@
+{
+ "mean_all": {
+  "counts": {
+   "finished": 140,
+   "cycle": 10,
+   "capped": 0,
+   "eos_no_answer": 0
+  },
+  "n": 150,
+  "stage1_unfinished": 20,
+  "finished_len_median": 808.0,
+  "answer_len_median": 370.5,
+  "cycle_periods": [
+   18,
+   20,
+   22,
+   31,
+   48,
+   105,
+   131,
+   184,
+   293,
+   347
+  ],
+  "energy": 26.09514808654785,
+  "frac_looped": 0.467041015625,
+  "t_gen_min": 69.5
+ },
+ "sum_all": {
+  "counts": {
+   "finished": 143,
+   "cycle": 7,
+   "capped": 0,
+   "eos_no_answer": 0
+  },
+  "n": 150,
+  "stage1_unfinished": 16,
+  "finished_len_median": 823,
+  "answer_len_median": 395,
+  "cycle_periods": [
+   6,
+   10,
+   207,
+   248,
+   332,
+   1178,
+   1317
+  ],
+  "energy": 29.428619384765625,
+  "frac_looped": 0.791015625,
+  "t_gen_min": 66.0
+ },
+ "paired": {
+  "finished": {
+   "sum_only": 6,
+   "mean_only": 3,
+   "both": 137
+  },
+  "cycle": {
+   "sum_only": 3,
+   "mean_only": 6,
+   "both": 4
+  }
+ }
+}
